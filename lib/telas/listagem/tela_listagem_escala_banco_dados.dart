@@ -43,27 +43,71 @@ class _TelaListagemTabelasBancoDadosState
     });
   }
 
+
+  List<TabelaModelo> _deduplicarTabelas(List<TabelaModelo> origem) {
+    final nomesVistos = <String>{};
+    final resultado = <TabelaModelo>[];
+
+    for (final tabela in origem) {
+      if (tabela.nomeTabela.isNotEmpty && nomesVistos.add(tabela.nomeTabela)) {
+        resultado.add(tabela);
+      }
+    }
+    return resultado;
+  }
+
+  String? _resolverValorDropdownValido(List<DropdownMenuItem<String>> itens) {
+    if (nomeItemDrop.isEmpty) return null;
+    final ocorrencias = itens.where((item) => item.value == nomeItemDrop).length;
+    return ocorrencias == 1 ? nomeItemDrop : null;
+  }
+
   chamarConsultarTabelas() async {
-    tabelasBancoDados = await consultarTabelas();
-    if (tabelasBancoDados.isEmpty) {
+    final List<TabelaModelo> consultadas = await consultarTabelas();
+    final List<TabelaModelo> unicas = _deduplicarTabelas(consultadas);
+
+    if (!mounted) return;
+
+    if (unicas.isEmpty) {
       setState(() {
+        tabelasBancoDados = [];
         nomeItemDrop = "";
+        nomeTabelaSelecionada = "";
+        idTabelaSelecionada = "";
+        exibirConfirmacaoTabelaSelecionada = false;
         exibirWidgetCarregamento = false;
       });
     } else {
+      final TabelaModelo? tabelaAtual = unicas
+          .where((t) => t.nomeTabela == nomeItemDrop)
+          .cast<TabelaModelo?>()
+          .firstWhere((t) => t != null, orElse: () => unicas.first);
+
       setState(() {
-        nomeItemDrop = tabelasBancoDados.first.nomeTabela;
+        tabelasBancoDados = unicas;
+        nomeItemDrop = tabelaAtual!.nomeTabela;
+        if (nomeTabelaSelecionada.isNotEmpty &&
+            unicas.any((t) => t.nomeTabela == nomeTabelaSelecionada)) {
+          final selecionada = unicas.firstWhere(
+                (t) => t.nomeTabela == nomeTabelaSelecionada,
+          );
+          idTabelaSelecionada = selecionada.idTabela;
+        } else {
+          nomeTabelaSelecionada = "";
+          idTabelaSelecionada = "";
+          exibirConfirmacaoTabelaSelecionada = false;
+        }
         exibirWidgetCarregamento = false;
       });
     }
   }
 
-  Future consultarTabelas() async {
-    List<TabelaModelo> tabelasBancoDados = [];
+  Future<List<TabelaModelo>> consultarTabelas() async {
+    List<TabelaModelo> tabelasConsultadas = [];
     var db = FirebaseFirestore.instance;
-    try{
+    try {
       await db
-          .collection(nomeColecaoUsuariosFireBase) // passando a colecao
+          .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
           .collection(Constantes.fireBaseColecaoEscalas)
           .get()
@@ -75,14 +119,14 @@ class _TelaListagemTabelasBancoDadosState
               .toString()
               .replaceAll("(", "")
               .replaceAll(")", "");
-          tabelasBancoDados.add(
+          tabelasConsultadas.add(
             TabelaModelo(nomeTabela: nomeTabela, idTabela: doc.id),
           );
         }
       });
-      return tabelasBancoDados;
-    }catch(e){
-      return tabelasBancoDados;
+      return tabelasConsultadas;
+    } catch (e) {
+      return tabelasConsultadas;
     }
   }
 
@@ -135,31 +179,32 @@ class _TelaListagemTabelasBancoDadosState
     );
   }
 
-  // Metodo para chamar deletar tabela
   chamarDeletar() async {
     setState(() {
       exibirWidgetCarregamento = true;
     });
     String retornoIdDocumentoFireBase =
-        await realizarConsultaDocumentoFirebase();
+    await realizarConsultaDocumentoFirebase();
     var db = FirebaseFirestore.instance;
-    excluirDadosColecaoDocumento(retornoIdDocumentoFireBase);
+    await excluirDadosColecaoDocumento(retornoIdDocumentoFireBase);
     db
-        .collection(nomeColecaoUsuariosFireBase) // passando a colecao
+        .collection(nomeColecaoUsuariosFireBase)
         .doc(uidUsuario)
         .collection(Constantes.fireBaseColecaoEscalas)
         .doc(retornoIdDocumentoFireBase)
         .delete()
         .then((doc) {
-          setState(() {
-            tabelasBancoDados = [];
-            nomeItemDrop = "";
-            nomeTabelaSelecionada = "";
-            exibirConfirmacaoTabelaSelecionada = false;
-          });
-          chamarExibirMensagemSucesso();
-          chamarConsultarTabelas();
-        }, onError: (e) {});
+      if (!mounted) return;
+      setState(() {
+        tabelasBancoDados = [];
+        nomeItemDrop = "";
+        nomeTabelaSelecionada = "";
+        idTabelaSelecionada = "";
+        exibirConfirmacaoTabelaSelecionada = false;
+      });
+      chamarExibirMensagemSucesso();
+      chamarConsultarTabelas();
+    }, onError: (e) {});
   }
 
   chamarExibirMensagemSucesso() {
@@ -174,49 +219,43 @@ class _TelaListagemTabelasBancoDadosState
     String idDocumentoFirebase = "";
 
     var db = FirebaseFirestore.instance;
-    //consultando id do documento no firebase para posteriormente excluir
     await db
-        .collection(nomeColecaoUsuariosFireBase) // passando a colecao
+        .collection(nomeColecaoUsuariosFireBase)
         .doc(uidUsuario)
         .collection(Constantes.fireBaseColecaoEscalas)
         .where(Constantes.fireBaseDocumentoNomeEscalas)
         .get()
         .then((querySnapshot) {
-          for (var docSnapshot in querySnapshot.docs) {
-            if (docSnapshot.data().values.contains(nomeTabelaSelecionada)) {
-              idDocumentoFirebase = docSnapshot.id;
-            }
-          }
-        });
+      for (var docSnapshot in querySnapshot.docs) {
+        if (docSnapshot.data().values.contains(nomeTabelaSelecionada)) {
+          idDocumentoFirebase = docSnapshot.id;
+        }
+      }
+    });
     return idDocumentoFirebase;
   }
 
-  // metodo para excluir a colecao dentro do documento
-  // antes de excluir o documento
   excluirDadosColecaoDocumento(String idDocumentoFirebase) async {
     var db = FirebaseFirestore.instance;
-    //consultando id do documento no firebase para posteriormente excluir
     await db
-        .collection(nomeColecaoUsuariosFireBase) // passando a colecao
+        .collection(nomeColecaoUsuariosFireBase)
         .doc(uidUsuario)
         .collection(Constantes.fireBaseColecaoEscalas)
         .doc(idDocumentoFirebase)
         .collection(Constantes.fireBaseDadosCadastrados)
         .get()
         .then((querySnapshot) {
-          // para cada iteracao do FOR excluir o
-          // item corresponde ao ID da iteracao
-          for (var docSnapshot in querySnapshot.docs) {
-            db
-                .collection(nomeColecaoUsuariosFireBase) // passando a colecao
-                .doc(uidUsuario)
-                .collection(Constantes.fireBaseColecaoEscalas)
-                .doc(idDocumentoFirebase)
-                .collection(Constantes.fireBaseDadosCadastrados)
-                .doc(docSnapshot.id)
-                .delete();
-          }
-        });
+      for (var docSnapshot in querySnapshot.docs) {
+        db
+            .collection(nomeColecaoUsuariosFireBase)
+            .doc(uidUsuario)
+            .collection(Constantes.fireBaseColecaoEscalas)
+            .doc(idDocumentoFirebase)
+            .collection(Constantes.fireBaseDadosCadastrados)
+            .doc(docSnapshot.id)
+            .delete();
+      }
+    });
   }
 
   Widget botoesAcoes(String nomeBotao) => Container(
@@ -228,9 +267,9 @@ class _TelaListagemTabelasBancoDadosState
         side: BorderSide(
           width: 1,
           color:
-              nomeBotao == Textos.btnExcluir
-                  ? PaletaCores.corRosaAvermelhado
-                  : PaletaCores.corCastanho,
+          nomeBotao == Textos.btnExcluir
+              ? PaletaCores.corRosaAvermelhado
+              : PaletaCores.corCastanho,
         ),
         borderRadius: BorderRadius.circular(10),
       ),
@@ -291,6 +330,24 @@ class _TelaListagemTabelasBancoDadosState
         overlays: [SystemUiOverlay.bottom],
       );
     });
+
+    final List<DropdownMenuItem<String>> itensDropdown = tabelasBancoDados
+        .map(
+          (item) => DropdownMenuItem<String>(
+        value: item.nomeTabela,
+        child: Text(
+          item.nomeTabela.toString(),
+          style: const TextStyle(
+            fontWeight: FontWeight.normal,
+            fontSize: 18,
+          ),
+        ),
+      ),
+    )
+        .toList();
+
+    final String? valorDropdownAtual = _resolverValorDropdownValido(itensDropdown);
+
     return Theme(
       data: estilo.estiloGeral,
       child: GestureDetector(
@@ -300,7 +357,7 @@ class _TelaListagemTabelasBancoDadosState
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return const TelaCarregamento();
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
             } else {
               return Scaffold(
                 appBar: AppBar(
@@ -366,37 +423,23 @@ class _TelaListagemTabelasBancoDadosState
                                 style: const TextStyle(fontSize: 18),
                               ),
                             ),
-                            DropdownButton(
-                              value: nomeItemDrop,
+                            DropdownButton<String>(
+                              value: valorDropdownAtual,
                               icon: const Icon(
                                 Icons.keyboard_arrow_down,
                                 size: 40,
                                 color: Colors.black,
                               ),
-                              items:
-                                  tabelasBancoDados
-                                      .map(
-                                        (item) => DropdownMenuItem<String>(
-                                          value: item.nomeTabela,
-                                          child: Text(
-                                            item.nomeTabela.toString(),
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.normal,
-                                              fontSize: 18,
-                                            ),
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
+                              items: itensDropdown,
                               onChanged: (String? value) {
+                                if (value == null) return;
                                 setState(() {
-                                  nomeItemDrop = value!;
-                                  nomeTabelaSelecionada = nomeItemDrop;
+                                  nomeItemDrop = value;
+                                  nomeTabelaSelecionada = value;
                                   for (var element in tabelasBancoDados) {
-                                    if (element.nomeTabela.contains(
-                                      nomeTabelaSelecionada,
-                                    )) {
+                                    if (element.nomeTabela == value) {
                                       idTabelaSelecionada = element.idTabela;
+                                      break;
                                     }
                                   }
                                   exibirConfirmacaoTabelaSelecionada = true;
@@ -412,7 +455,7 @@ class _TelaListagemTabelasBancoDadosState
                                   children: [
                                     Wrap(
                                       crossAxisAlignment:
-                                          WrapCrossAlignment.center,
+                                      WrapCrossAlignment.center,
                                       alignment: WrapAlignment.center,
                                       children: [
                                         Text(

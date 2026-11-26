@@ -489,7 +489,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return const TelaCarregamento();
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
             } else if (exibirTelaOpcaoData) {
               return WidgetOpcoesData(dataSelecionada: dataFormatada);
             } else {

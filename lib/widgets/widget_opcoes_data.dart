@@ -461,7 +461,7 @@ class _WidgetOpcoesDataState extends State<WidgetOpcoesData> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              margin: EdgeInsets.only(left: 10),
+              margin: EdgeInsets.only(right: 10),
               width: 30,
               height: 30,
               child: FloatingActionButton(
@@ -550,7 +550,7 @@ class _WidgetOpcoesDataState extends State<WidgetOpcoesData> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (exibirWidgetTelaCarregamento) {
-            return TelaCarregamento();
+            return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
           } else {
             return Scaffold(
               appBar: AppBar(

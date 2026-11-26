@@ -172,18 +172,23 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
   }
 
   formatarHorario(String horarioRecuperado) {
-    String horarioSemCaracteres = horarioRecuperado
+    final horarioLimpo = horarioRecuperado
         .replaceAll(Textos.widgetAjustarHorarioInicio, "")
-        .replaceAll(" ", "");
-    DateTime conversaoHorarioPData = DateFormat(
-      "HH:mm",
-    ).parse(horarioSemCaracteres);
-    setState(() {
-      TimeOfDay conversaoDataPTimeOfDay = TimeOfDay.fromDateTime(
-        conversaoHorarioPData,
-      );
-      horarioTimePicker = conversaoDataPTimeOfDay;
-    });
+        .trim();
+
+    if (horarioLimpo.isEmpty) return;
+
+    // Pega apenas o primeiro horário caso haja troca de turno (ex.: "19:00 21:00")
+    final primeiroHorario = horarioLimpo.split(RegExp(r'\s+')).first;
+
+    try {
+      final conversaoHorarioPData = DateFormat("HH:mm").parseStrict(primeiroHorario);
+      setState(() {
+        horarioTimePicker = TimeOfDay.fromDateTime(conversaoHorarioPData);
+      });
+    } on FormatException {
+      // Mantém o horarioTimePicker padrão caso venha fora do formato HH:mm
+    }
   }
 
   formatarData(DateTime data) {
@@ -476,7 +481,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return const TelaCarregamento();
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
             } else if (exibirTelaOpcaoData) {
               return WidgetOpcoesData(dataSelecionada: dataFormatada);
             } else {

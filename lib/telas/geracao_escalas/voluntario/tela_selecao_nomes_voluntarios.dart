@@ -572,7 +572,7 @@ class _TelaSelecaoNomesVoluntariosState
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return const TelaCarregamento();
+              return  TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
             } else {
               return Scaffold(
                 appBar: AppBar(

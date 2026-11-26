@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:sscaleg/uteis/metodos_auxiliares.dart';
 import 'package:sscaleg/uteis/passar_pegar_dados.dart';
+import 'package:sscaleg/uteis/textos.dart';
 import '../Uteis/paleta_cores.dart';
 import '../Widgets/tela_carregamento.dart';
 import '../uteis/constantes.dart';
@@ -147,7 +148,7 @@ class _TelaSplashScreenState extends State<TelaSplashScreen> {
                 SizedBox(
                   width: larguraTela,
                   height: 200,
-                  child: const TelaCarregamento(),
+                  child: TelaCarregamento(status: Textos.telaCarregamentoAguarde,)
                 ),
               ],
             ),

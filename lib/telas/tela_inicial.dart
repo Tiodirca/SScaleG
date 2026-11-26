@@ -200,7 +200,7 @@ class _TelaInicialState extends State<TelaInicial> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (exibirTelaCarregamento) {
-            return TelaCarregamento();
+            return TelaCarregamento(status: "",);
           } else {
             return Scaffold(
               appBar: AppBar(
