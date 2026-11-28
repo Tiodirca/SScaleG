@@ -22,111 +22,162 @@ class TelaInicial extends StatefulWidget {
 }
 
 class _TelaInicialState extends State<TelaInicial> {
-  Estilo estilo = Estilo();
-  String uidUsuario = "";
-  String emailCadastrado = "";
-  String teste = "";
+  final Estilo estilo = Estilo();
+  String uidUsuario = '';
+  String emailCadastrado = '';
   bool exibirTelaCarregamento = true;
   bool exibirWidgetAjustarHorario = false;
-  String nomeCampoEmailAlterado = Constantes.fireBaseCampoUsuarioEmailAlterado;
-  String nomeColecaoUsuariosFireBase = Constantes.fireBaseColecaoUsuarios;
+  Timer? _timerUi;
+  final String nomeCampoEmailAlterado =
+      Constantes.fireBaseCampoUsuarioEmailAlterado;
+  final String nomeColecaoUsuariosFireBase =
+      Constantes.fireBaseColecaoUsuarios;
 
   @override
   void initState() {
     super.initState();
-    emailCadastrado = PassarPegarDados.recuperarInformacoesUsuario().values
-        .elementAt(1);
-    chamarValidarConfirmacaoAlteracaoEmail(
-      PassarPegarDados.recuperarInformacoesUsuario().values.elementAt(0),
-    );
+    _timerUi = Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.immersiveSticky,
+        overlays: [SystemUiOverlay.bottom],
+      );
+    });
+    _inicializarUsuario();
   }
 
-  chamarValidarConfirmacaoAlteracaoEmail(String uid) async {
-    String emailAlteracao = await ValidarAlteracaoEmail.consultarEmailAlterado(
-      uid,
-    );
-    validarConfirmacaoAlteracaoEmail(uid, emailAlteracao);
+  @override
+  void dispose() {
+    _timerUi?.cancel();
+    super.dispose();
   }
 
-  validarConfirmacaoAlteracaoEmail(String uid, String emailAlteracao) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    //recuperando senha do usuario gravada ao
-    // fazer login,cadastro ou alteracao da senha
-    String senhaUsuario = prefs.getString(Constantes.infoUsuarioSenha) ?? '';
-    //fazendo autenticacao do usuario usando o email puxado do banco de dados para verificar
-    // se houve confirmacao de alteracao de email
-    AuthCredential credencial = EmailAuthProvider.credential(
+  Future<void> _inicializarUsuario() async {
+    final dadosSalvos = PassarPegarDados.recuperarInformacoesUsuario();
+    final userAtual = FirebaseAuth.instance.currentUser;
+
+    uidUsuario = (dadosSalvos[Constantes.infoUsuarioUID] as String?) ??
+        userAtual?.uid ??
+        '';
+    emailCadastrado = (dadosSalvos[Constantes.infoUsuarioEmail] as String?) ??
+        userAtual?.email ??
+        '';
+
+    if (uidUsuario.isEmpty) {
+      if (mounted) {
+        setState(() {
+          exibirTelaCarregamento = false;
+        });
+      }
+      return;
+    }
+
+    passarInformacoes(uidUsuario, emailCadastrado);
+    await chamarValidarConfirmacaoAlteracaoEmail(uidUsuario);
+  }
+
+  Future<void> chamarValidarConfirmacaoAlteracaoEmail(String uid) async {
+    try {
+      final String emailAlteracao =
+      (await ValidarAlteracaoEmail.consultarEmailAlterado(uid)).trim();
+      if (!mounted) return;
+
+      if (emailAlteracao.isEmpty) {
+        setState(() {
+          exibirTelaCarregamento = false;
+        });
+        return;
+      }
+
+      await validarConfirmacaoAlteracaoEmail(uid, emailAlteracao);
+    } catch (e) {
+      debugPrint('Erro ao consultar e-mail alterado: $e');
+      if (mounted) {
+        setState(() {
+          exibirTelaCarregamento = false;
+        });
+      }
+    }
+  }
+
+  Future<void> validarConfirmacaoAlteracaoEmail(
+      String uid,
+      String emailAlteracao,
+      ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final String senhaUsuario =
+        prefs.getString(Constantes.infoUsuarioSenha) ?? '';
+
+    if (senhaUsuario.isEmpty) {
+      if (mounted) {
+        setState(() {
+          exibirTelaCarregamento = false;
+        });
+      }
+      return;
+    }
+
+    final AuthCredential credencial = EmailAuthProvider.credential(
       email: emailAlteracao,
       password: senhaUsuario,
     );
+
     try {
-      //vazendo login utilizando as informacoes passadas no credencial
-      FirebaseAuth.instance
-          .signInWithCredential(credencial)
-          .then(
-            (value) {
-              // caso a autenticacao seja VERDADEIRA sera feito
-              // a atualizacao no banco de dados e redicionamento de tela
-              if (mounted) {
-                gravarEmailAlteradoBancoDados(uid, emailAlteracao);
-              }
-            },
-            onError: (e) {
-              if(mounted){
-                setState(() {
-                  exibirTelaCarregamento = false;
-                });
-              }
-              debugPrint("o mesmo");
-            },
-          );
-    } on FirebaseAuthException {
-      setState(() {
-        exibirTelaCarregamento = false;
-      });
-      debugPrint("Email mesmo");
+      await FirebaseAuth.instance.signInWithCredential(credencial);
+      if (!mounted) return;
+      await gravarEmailAlteradoBancoDados(uid, emailAlteracao);
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Confirmação de e-mail pendente ou inválida: ${e.code}');
+      if (mounted) {
+        setState(() {
+          exibirTelaCarregamento = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erro ao validar confirmação de e-mail: $e');
+      if (mounted) {
+        setState(() {
+          exibirTelaCarregamento = false;
+        });
+      }
     }
   }
 
-  //metodo para gravar no bando de dados caso o
-  // usuario tenha confirmado a alteracao de email
-  gravarEmailAlteradoBancoDados(String uid, String emailAlteracao) async {
+  Future<void> gravarEmailAlteradoBancoDados(
+      String uid,
+      String emailAlteracao,
+      ) async {
     try {
-      // instanciando Firebase
-      var db = FirebaseFirestore.instance;
-      db
+      final db = FirebaseFirestore.instance;
+      await db
           .collection(nomeColecaoUsuariosFireBase)
           .doc(uid)
-          // sera setado vazio no banco de dados
-          .set({nomeCampoEmailAlterado: ""})
-          .then(
-            (value) {
-              //redirecionar tela passando as seguintes informacoes
-              setState(() {
-                emailCadastrado = emailAlteracao;
-                exibirTelaCarregamento = false;
-                passarInformacoes(uid, emailAlteracao);
-              });
-            },
-            onError: (e) {
-              setState(() {
-                exibirTelaCarregamento = false;
-              });
-              debugPrint(e.toString());
-            },
-          );
-    } catch (e) {
+          .set(
+        {nomeCampoEmailAlterado: ''},
+        SetOptions(merge: true),
+      );
+
+      if (!mounted) return;
       setState(() {
+        emailCadastrado = emailAlteracao;
         exibirTelaCarregamento = false;
       });
-      debugPrint(e.toString());
+      passarInformacoes(uid, emailAlteracao);
+    } catch (e) {
+      debugPrint('Erro ao atualizar e-mail no Firestore: $e');
+      if (mounted) {
+        setState(() {
+          exibirTelaCarregamento = false;
+        });
+      }
     }
   }
 
-  passarInformacoes(String uid, String email) {
-    Map dados = {};
-    dados[Constantes.infoUsuarioUID] = uid;
-    dados[Constantes.infoUsuarioEmail] = email;
+  void passarInformacoes(String uid, String email) {
+    final Map<String, dynamic> dados = {
+      Constantes.infoUsuarioUID: uid,
+      Constantes.infoUsuarioEmail: email,
+    };
     PassarPegarDados.passarInformacoesUsuario(dados);
   }
 
@@ -157,20 +208,19 @@ class _TelaInicialState extends State<TelaInicial> {
       child: Text(
         nomeBtn,
         textAlign: TextAlign.center,
-        style: TextTheme.of(context).titleSmall,
-        // style: TextStyle(fontSize: 18, color: Colors.black),
+        style: Theme.of(context).textTheme.titleSmall,
       ),
     ),
   );
 
-  Widget botoesIcones(IconData icone,String legenda) => Container(
-    margin: EdgeInsets.symmetric(horizontal: 10),
+  Widget botoesIcones(IconData icone, String legenda) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: 10),
     height: 40,
     width: 40,
     child: FloatingActionButton(
       tooltip: legenda,
       heroTag: icone.toString(),
-      onPressed: () async {
+      onPressed: () {
         if (icone == Constantes.iconeConfiguracao) {
           setState(() {
             exibirWidgetAjustarHorario = true;
@@ -187,119 +237,119 @@ class _TelaInicialState extends State<TelaInicial> {
 
   @override
   Widget build(BuildContext context) {
-    double larguraTela = MediaQuery.of(context).size.width;
-    double alturaTela = MediaQuery.of(context).size.height;
-    Timer(Duration(seconds: 2), () {
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.immersiveSticky,
-        overlays: [SystemUiOverlay.bottom],
-      );
-    });
+    final double larguraTela = MediaQuery.of(context).size.width;
+    final double alturaTela = MediaQuery.of(context).size.height;
+
     return Theme(
       data: estilo.estiloGeral,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
+      child: Builder(
+        builder: (context) {
           if (exibirTelaCarregamento) {
-            return TelaCarregamento(status: "",);
-          } else {
-            return Scaffold(
-              appBar: AppBar(
-                title: Text(Textos.nomeApp),
-                leading: const Image(
-                  image: AssetImage('assets/imagens/Logo.png'),
-                  width: 10,
-                  height: 10,
-                ),
-                actions: [
-                  botoesIcones(
-                    exibirWidgetAjustarHorario == true
-                        ? Constantes.iconeExclusao
-                        : Constantes.iconeConfiguracao, exibirWidgetAjustarHorario == true
+            return TelaCarregamento(status: Textos.telaCarregamentoAguarde);
+          }
+
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(Textos.nomeApp),
+              leading: const Image(
+                image: AssetImage('assets/imagens/Logo.png'),
+                width: 10,
+                height: 10,
+              ),
+              actions: [
+                botoesIcones(
+                  exibirWidgetAjustarHorario
+                      ? Constantes.iconeExclusao
+                      : Constantes.iconeConfiguracao,
+                  exibirWidgetAjustarHorario
                       ? Textos.btnFechar
                       : Textos.btnConfiguracao,
+                ),
+              ],
+            ),
+            body: Container(
+              width: larguraTela,
+              height: alturaTela,
+              color: Colors.white,
+              child: Builder(
+                builder: (context) {
+                  if (exibirWidgetAjustarHorario) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        botao(Textos.btnDadosUsuario),
+                        const WidgetAjustarHorario(),
+                      ],
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      SizedBox(
+                        width: larguraTela,
+                        height: alturaTela * 0.7,
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.only(
+                                right: 10.0,
+                                bottom: 20,
+                              ),
+                              width: larguraTela,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    Textos.telaInicialEmailCadastrado,
+                                    style: const TextStyle(fontSize: 14),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  Text(
+                                    emailCadastrado,
+                                    style:
+                                    Theme.of(context).textTheme.titleSmall,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(
+                              width: larguraTela,
+                              child: Text(
+                                Textos.telaInicialDescricao,
+                                style: Theme.of(context).textTheme.bodySmall,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            botao(Textos.btnCriarEscala),
+                            botao(Textos.btnListarEscalas),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            bottomNavigationBar: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10.0),
+              color: Colors.white,
+              width: larguraTela,
+              height: 40,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(Textos.versaoAppDescricao),
+                  Text(
+                    Textos.versaoAppNumero,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
-              body: Container(
-                width: larguraTela,
-                height: alturaTela,
-                color: Colors.white,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (exibirWidgetAjustarHorario) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          botao(Textos.btnDadosUsuario),
-                          WidgetAjustarHorario(),
-                        ],
-                      );
-                    } else {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          SizedBox(
-                            width: larguraTela,
-                            height: alturaTela * 0.7,
-                            child: Wrap(
-                              alignment: WrapAlignment.center,
-                              children: [
-                                Container(
-                                  margin: EdgeInsets.only(right: 10.0,bottom: 20),
-                                  width: larguraTela,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                        Textos.telaInicialEmailCadastrado,
-                                        style: const TextStyle(fontSize: 14),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                      Text(
-                                        emailCadastrado,
-                                        style: TextTheme.of(context).titleSmall,
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: larguraTela,
-                                  child: Text(
-                                    Textos.telaInicialDescricao,
-                                    style: TextTheme.of(context).bodySmall,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                                botao(Textos.btnCriarEscala),
-                                botao(Textos.btnListarEscalas),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-                  },
-                ),
-              ),
-              bottomNavigationBar: Container(
-                padding: EdgeInsets.symmetric(horizontal: 10.0),
-                color: Colors.white,
-                width: larguraTela,
-                height: 40,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(Textos.versaoAppDescricao),
-                    Text(
-                      Textos.versaoAppNumero,
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
+            ),
+          );
         },
       ),
     );

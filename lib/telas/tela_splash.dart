@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -18,88 +17,85 @@ class TelaSplashScreen extends StatefulWidget {
 }
 
 class _TelaSplashScreenState extends State<TelaSplashScreen> {
-  late StreamSubscription<User?> validacao;
-  int index = 0;
-  String emailAlteracao = "";
-  String usuarioEmail = "";
-  String usuarioUID = "";
-  String nomeCampoEmailAlterado = Constantes.fireBaseCampoUsuarioEmailAlterado;
-  String nomeColecaoUsuariosFireBase = Constantes.fireBaseColecaoUsuarios;
+  StreamSubscription<User?>? _authSubscription;
+  Timer? _splashTimer;
+  bool _jaRedirecionou = false;
 
   @override
   void initState() {
     super.initState();
     chamarMetodoGravarDadosSharePreferences();
-    Timer(const Duration(seconds: 2), () {
+    _splashTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
       validarUsuarioLogado();
     });
   }
 
-  validarUsuarioLogado() async {
-    validacao = FirebaseAuth.instance.authStateChanges().listen((
-      User? user,
-    ) async {
-      print('fdsfsdf');
-      index++;
-      print(index);
-      if (user != null) {
-        debugPrint("Usuario Logado");
-        usuarioEmail = user.email.toString();
-        usuarioUID = user.uid.toString();
-        passarInformacoes(usuarioUID, usuarioEmail);
-        redirecionarTelaInicial();
-      } else {
-        print("sdadsa");
-        debugPrint("Sem Usuario Logado");
-        redirecionarTelaLoginCadastro();
-      }
-      if(Platform.isIOS || Platform.isAndroid)
-      if (index == 2 && (!Platform.isIOS || !Platform.isAndroid) ||
-          index == 1 && (Platform.isIOS || Platform.isAndroid)) {
-        index = 0;
-        print('asdada');
+  void validarUsuarioLogado() {
+    _authSubscription?.cancel();
+    _authSubscription =
+        FirebaseAuth.instance.authStateChanges().listen((User? user) async {
+          if (!mounted || _jaRedirecionou) return;
+          _jaRedirecionou = true;
 
-      }
-      print("cxzczxcz");
-    });
+          await _authSubscription?.cancel();
+          _authSubscription = null;
+
+          if (!mounted) return;
+
+          if (user != null) {
+            debugPrint('Usuario Logado');
+            passarInformacoes(user.uid, user.email ?? '');
+            redirecionarTelaInicial();
+          } else {
+            debugPrint('Sem Usuario Logado');
+            redirecionarTelaLoginCadastro();
+          }
+        });
   }
 
   @override
   void dispose() {
+    _splashTimer?.cancel();
+    _authSubscription?.cancel();
     super.dispose();
-    validacao.cancel();
   }
 
-  redirecionarTelaLoginCadastro() {
+  void redirecionarTelaLoginCadastro() {
+    if (!mounted) return;
     Navigator.pushReplacementNamed(context, Constantes.rotaTelaLoginCadastro);
   }
 
-  redirecionarTelaInicial() {
+  void redirecionarTelaInicial() {
+    if (!mounted) return;
     Navigator.pushReplacementNamed(context, Constantes.rotaTelaInicial);
   }
 
-  passarInformacoes(String uid, String email) {
-    Map dados = {};
-    dados[Constantes.infoUsuarioUID] = uid;
-    dados[Constantes.infoUsuarioEmail] = email;
+  void passarInformacoes(String uid, String email) {
+    final Map<String, dynamic> dados = {
+      Constantes.infoUsuarioUID: uid,
+      Constantes.infoUsuarioEmail: email,
+    };
     PassarPegarDados.passarInformacoesUsuario(dados);
   }
 
-  chamarMetodoGravarDadosSharePreferences() {
+  void chamarMetodoGravarDadosSharePreferences() {
     definirHorarioInicioTrabalho();
     definirHorarioTrocaTurnoTrabalho();
   }
 
-  definirHorarioInicioTrabalho() {
-    String horarioSemana = MetodosAuxiliares.formatarHorarioAjuste(
-      Constantes.horarioPadraoSemana,false
+  void definirHorarioInicioTrabalho() {
+    final String horarioSemana = MetodosAuxiliares.formatarHorarioAjuste(
+      Constantes.horarioPadraoSemana,
+      false,
     );
     MetodosAuxiliares.gravarHorarioInicioTrabalhoDefinido(
       Constantes.sharePreferencesAjustarHorarioSemana,
       horarioSemana,
     );
-    String horarioFinalSemana = MetodosAuxiliares.formatarHorarioAjuste(
-      Constantes.horarioPadraoFinalSemana,false
+    final String horarioFinalSemana = MetodosAuxiliares.formatarHorarioAjuste(
+      Constantes.horarioPadraoFinalSemana,
+      false,
     );
     MetodosAuxiliares.gravarHorarioInicioTrabalhoDefinido(
       Constantes.sharePreferencesAjustarHorarioFinalSemana,
@@ -107,16 +103,18 @@ class _TelaSplashScreenState extends State<TelaSplashScreen> {
     );
   }
 
-  definirHorarioTrocaTurnoTrabalho() {
-    String horarioTrocaSemana = MetodosAuxiliares.formatarHorarioAjuste(
-      Constantes.horarioPadraoTrocaSemana,true
+  void definirHorarioTrocaTurnoTrabalho() {
+    final String horarioTrocaSemana = MetodosAuxiliares.formatarHorarioAjuste(
+      Constantes.horarioPadraoTrocaSemana,
+      true,
     );
     MetodosAuxiliares.gravarHorarioInicioTrabalhoDefinido(
       Constantes.sharePreferencesTrocaHorarioSemana,
       horarioTrocaSemana,
     );
-    String horarioTrocaFinalSemana = MetodosAuxiliares.formatarHorarioAjuste(
-      Constantes.horarioPadraoTrocaFinalSemana,true
+    final String horarioTrocaFinalSemana = MetodosAuxiliares.formatarHorarioAjuste(
+      Constantes.horarioPadraoTrocaFinalSemana,
+      true,
     );
     MetodosAuxiliares.gravarHorarioInicioTrabalhoDefinido(
       Constantes.sharePreferencesTrocaHorarioFinalSemana,
@@ -126,8 +124,9 @@ class _TelaSplashScreenState extends State<TelaSplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    double alturaTela = MediaQuery.of(context).size.height;
-    double larguraTela = MediaQuery.of(context).size.width;
+    final double alturaTela = MediaQuery.of(context).size.height;
+    final double larguraTela = MediaQuery.of(context).size.width;
+
     return Scaffold(
       body: Container(
         height: alturaTela,
@@ -148,7 +147,7 @@ class _TelaSplashScreenState extends State<TelaSplashScreen> {
                 SizedBox(
                   width: larguraTela,
                   height: 200,
-                  child: TelaCarregamento(status: Textos.telaCarregamentoAguarde,)
+                  child: TelaCarregamento(status: Textos.telaCarregamentoAguarde),
                 ),
               ],
             ),

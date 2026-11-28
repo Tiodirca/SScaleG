@@ -68,11 +68,11 @@ class _TelaObservacaoState extends State<TelaObservacao> {
                 tooltip: Textos.btnEditar,
                 heroTag: "btnEditar${checkBoxModel.id}",
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(
-                    color: PaletaCores.corAzulEscuro,
-                    width: 1,
-                  ),
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(
+                      color: PaletaCores.corCastanho,
+                      width: 1,
+                    ),
                 ),
                 child: const Icon(Icons.edit, size: 20),
                 onPressed: () {

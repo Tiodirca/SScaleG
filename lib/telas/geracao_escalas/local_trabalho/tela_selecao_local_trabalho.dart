@@ -122,7 +122,7 @@ class _TelaSelecaoLocalTrabalhoState extends State<TelaSelecaoLocalTrabalho> {
             style: const TextStyle(fontSize: 18),
           ),
           Wrap(
-            alignment: WrapAlignment.center,
+            alignment: WrapAlignment.start,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SingleChildScrollView(

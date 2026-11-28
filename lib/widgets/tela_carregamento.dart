@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../Uteis/paleta_cores.dart';
 
 class TelaCarregamento extends StatefulWidget {
-   TelaCarregamento({super.key,required this.status});
+   const TelaCarregamento({super.key,required this.status});
 
-  String status;
+ final String status;
 
   @override
   State<TelaCarregamento> createState() => _TelaCarregamentoState();
