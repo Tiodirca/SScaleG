@@ -163,6 +163,8 @@ class Textos {
   static String telaGerarEscalaDescricao =
       "Defina o nome que a escala irá receber e caso tenha outras escalas criadas com algum dos voluntarios selecionados "
       "anexe para que os eles não sejam escalados no mesmo dia";
+  static String telaGerarEscalaDescricaoAnexoPDF = "Anexe uma ou mais escalas em PDF para evitar "
+      "que o voluntário seja escalado no mesmo dia em que já estiver atuando em outra escala.";
   // TELA SELECAO TABELAS
   static String telaSelecaoEscalaTitulo = "Seleção de Escalas";
   static String telaSelecaoEscalaDescricaoDropDownTabelas =
