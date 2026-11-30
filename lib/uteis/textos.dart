@@ -37,6 +37,7 @@ class Textos {
   static String btnFechar = "Fechar";
   static String btnReenviarEmail = "Reenviar E-mail";
   static String btnHorarioTrocaTurno = "Horario Turno";
+  static String btnContagemVoluntario = "Total por voluntário";
 
   // TELA LOGIN CADASTRO - LOGIN
   static String telaLoginUsuarioDescricao =

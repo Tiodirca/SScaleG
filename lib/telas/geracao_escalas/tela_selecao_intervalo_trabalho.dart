@@ -73,6 +73,9 @@ class _TelaSelecaoIntervaloTrabalhoState
             );
 
             if (novaData == null) return;
+
+            // Atualiza o período selecionado e, em seguida, recalcula a lista.
+            // O cálculo fica fora do setState para evitar setState aninhado.
             setState(() {
               if (label.contains(
                 Textos.telaSelecaoInvervaloTrabalhoLabelPeriodoInicio,
@@ -81,10 +84,8 @@ class _TelaSelecaoIntervaloTrabalhoState
               } else {
                 dataFinal = novaData;
               }
-              listaDatasAuxiliar = [];
-              listaDatasFinal = [];
-              pegarDatasIntervalo();
             });
+            pegarDatasIntervalo();
           },
           decoration: InputDecoration(
             hintStyle: const TextStyle(color: PaletaCores.corAzulEscuro),
@@ -95,46 +96,61 @@ class _TelaSelecaoIntervaloTrabalhoState
     ),
   );
 
-  // metodo para pegar o intervalo de datas entre
-  // o primeiro periodo e o periodo final
-  pegarDatasIntervalo() {
-    // setando valor para a variavel
-    DateTime datasDiferenca = dataInicial;
-    //pegando a diferenca entre as datas em dias
-    dynamic diferencaDias =
-        datasDiferenca
-            .difference(dataFinal.add(const Duration(days: 1)))
-            .inDays;
-    //verificando se a variavel recebeu um valor negativo
-    if (diferencaDias.toString().contains("-")) {
-      // passando para positivo
-      diferencaDias = -(diferencaDias);
+  // Gera somente datas dentro do intervalo selecionado, incluindo
+  // exatamente o primeiro e o último dia. Não soma um dia ao limite final.
+  void pegarDatasIntervalo() {
+    final inicio = DateTime(
+      dataInicial.year,
+      dataInicial.month,
+      dataInicial.day,
+    );
+    final fim = DateTime(dataFinal.year, dataFinal.month, dataFinal.day);
+
+    final novasDatas = <DateTime>[];
+
+    // Um período invertido é inválido: não inverte nem amplia o intervalo.
+    if (!inicio.isAfter(fim)) {
+      var dataAtual = inicio;
+
+      // A condição inclui o último dia, mas impede qualquer data posterior.
+      while (!dataAtual.isAfter(fim)) {
+        novasDatas.add(dataAtual);
+        dataAtual = DateTime(
+          dataAtual.year,
+          dataAtual.month,
+          dataAtual.day + 1,
+        );
+      }
     }
-    //pegando todas as datas
-    for (int interacao = 0; interacao <= diferencaDias; interacao++) {
-      listaDatasAuxiliar.add(datasDiferenca);
-      // definindo que a variavel vai receber ela mesma
-      // com a adicao de parametro de duracao
-      datasDiferenca = datasDiferenca.add(const Duration(days: 1));
-    }
+
+    listaDatasAuxiliar = novasDatas;
     listarDatas();
   }
 
-  // metodo para listar as datas formatando elas para
-  // o formato que contenha da data em numeros e o dia da semana
-  listarDatas() {
-    // pegando todos os itens da lista
-    for (var element in listaDatasAuxiliar) {
-      String data = DateFormat("dd/MM/yyyy EEEE", "pt_BR").format(element);
-      // verificando se a data contem o dia
-      // da semana selecionado anteriormente caso conter adicionar na lista
-      for (var element in listaDiasSemanaAnteriormente) {
-        if (data.toString().contains(element.toLowerCase())) {
-          listaDatasFinal.add(data);
-        }
+  // Formata e filtra as datas pelos dias da semana previamente selecionados.
+  void listarDatas() {
+    final novasDatasFormatadas = <String>[];
+
+    for (final data in listaDatasAuxiliar) {
+      final dataFormatada = DateFormat(
+        'dd/MM/yyyy EEEE',
+        'pt_BR',
+      ).format(data);
+      final dataNormalizada = dataFormatada.toLowerCase();
+
+      final diaFoiSelecionado = listaDiasSemanaAnteriormente.any((dia) {
+        final diaSelecionado = dia.trim().toLowerCase();
+        return diaSelecionado.isNotEmpty &&
+            dataNormalizada.contains(diaSelecionado);
+      });
+
+      if (diaFoiSelecionado && !novasDatasFormatadas.contains(dataFormatada)) {
+        novasDatasFormatadas.add(dataFormatada);
       }
     }
+
     setState(() {
+      listaDatasFinal = novasDatasFormatadas;
       exibirListagemIntervalo = true;
     });
   }
@@ -232,9 +248,9 @@ class _TelaSelecaoIntervaloTrabalhoState
                                         horizontal: 10.0,
                                       ),
                                       width:
-                                          Platform.isAndroid || Platform.isIOS
-                                              ? larguraTela * 0.3
-                                              : larguraTela * 0.2,
+                                      Platform.isAndroid || Platform.isIOS
+                                          ? larguraTela * 0.3
+                                          : larguraTela * 0.2,
                                       child: Text(
                                         listaDatasFinal
                                             .elementAt(index)
