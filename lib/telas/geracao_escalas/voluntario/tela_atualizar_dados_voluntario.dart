@@ -14,7 +14,6 @@ import 'package:sscaleg/uteis/passar_pegar_dados.dart';
 import 'package:sscaleg/uteis/textos.dart';
 import 'package:sscaleg/widgets/barra_navegacao_widget.dart';
 
-
 class TelaAtualizarDadosVoluntario extends StatefulWidget {
   const TelaAtualizarDadosVoluntario({
     super.key,
@@ -58,6 +57,15 @@ class _TelaAtualizarDadosVoluntarioState
   String nomeDocumentoObservacaoFireBase =
       Constantes.fireBaseDocumentoVoluntariosObservacao;
 
+  static const Set<String> _conectoresMinusculos = {
+    'da',
+    'de',
+    'do',
+    'das',
+    'dos',
+    'e',
+  };
+
   List<CheckBoxModelo> listaDiasSemana = [
     CheckBoxModelo(texto: Constantes.diaSegunda),
     CheckBoxModelo(texto: Constantes.diaTerca),
@@ -79,18 +87,41 @@ class _TelaAtualizarDadosVoluntarioState
     recuperarInformacoesUsuario();
   }
 
+  String _formatarTextoExibicao(String texto) {
+    final limpo =
+    texto.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (limpo.isEmpty || limpo == '-') return limpo;
+
+    final palavras = limpo.toLowerCase().split(' ');
+    return palavras
+        .asMap()
+        .entries
+        .map((entry) {
+      final int idx = entry.key;
+      final String palavra = entry.value;
+      if (palavra.isEmpty) return palavra;
+      if (idx > 0 && _conectoresMinusculos.contains(palavra)) {
+        return palavra;
+      }
+      return palavra[0].toUpperCase() + palavra.substring(1);
+    })
+        .join(' ');
+  }
+
   recuperarInformacoesUsuario() {
-    categoriaVoluntarioControle.text =
-        widget.dadosVoluntario.categoriaVoluntario;
-    nomeVoluntarioControle.text = widget.dadosVoluntario.texto;
-    observacaoVoluntarioControle.text = widget.dadosVoluntario.observacao;
+    categoriaVoluntarioControle.text = _formatarTextoExibicao(
+      widget.dadosVoluntario.categoriaVoluntario,
+    );
+    nomeVoluntarioControle.text = _formatarTextoExibicao(
+      widget.dadosVoluntario.texto,
+    );
+    observacaoVoluntarioControle.text = _formatarTextoExibicao(
+      widget.dadosVoluntario.observacao,
+    );
     String diasDisponiveis = widget.dadosVoluntario.diasDisponiveis;
     setState(() {
-      //percorendo a lista de dias da semana
       for (var element in listaDiasSemana) {
-        //verificando se tem algum dia da semana selecionado
         if (diasDisponiveis.contains(element.texto)) {
-          //caso tiver marcar
           element.checked = true;
         }
       }
@@ -114,23 +145,17 @@ class _TelaAtualizarDadosVoluntarioState
       );
 
   verificarItensSelecionados() {
-    //verificando cada elemento da lista de nomes cadastrados
     for (var element in listaDiasSemana) {
-      //verificando se o usuario selecionou um item
       if (element.checked == true) {
-        // verificando se o item Nao foi adicionado anteriormente na lista
         if (!(listaDiasSelecionado.contains(element.texto))) {
-          //add item
           listaDiasSelecionado.add(element.texto);
         }
       } else if (element.checked == false) {
-        // removendo item caso seja desmarcado
         listaDiasSelecionado.remove(element.texto);
       }
     }
   }
 
-  // metodo para cadastrar item
   atualizarDadosVoluntario() async {
     setState(() {
       exibirWidgetCarregamento = true;
@@ -141,32 +166,31 @@ class _TelaAtualizarDadosVoluntarioState
       );
     }
     try {
-      // instanciando Firebase
       var db = FirebaseFirestore.instance;
       db
-          .collection(nomeColecaoUsuariosFireBase) // passando a colecao
+          .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
-          .collection(nomeColecaoFireBase) // passando a colecao
-          .doc(widget.dadosVoluntario.id) //passando o documento
+          .collection(nomeColecaoFireBase)
+          .doc(widget.dadosVoluntario.id)
           .set({
-            nomeDocumentoFireBase: nomeCadastro,
-            nomeDocumentoCategoriaFireBase: nomeCategoriaVoluntario,
-            nomeDocumentoNomeVoluntariosDiasDisponiveis:
-                listaDiasSelecionado.toString(),
-            nomeDocumentoObservacaoFireBase: observacaoVoluntario,
-          })
+        nomeDocumentoFireBase: nomeCadastro,
+        nomeDocumentoCategoriaFireBase: nomeCategoriaVoluntario,
+        nomeDocumentoNomeVoluntariosDiasDisponiveis:
+        listaDiasSelecionado.toString(),
+        nomeDocumentoObservacaoFireBase: observacaoVoluntario,
+      })
           .then(
             (value) {
-              chamarExibirMensagemSucesso();
-              redirecionarTelaSelecaoVoluntarios();
-            },
-            onError: (e) {
-              setState(() {
-                exibirWidgetCarregamento = false;
-              });
-              chamarExibirMensagemErro("Erro ao cadastrar : ${e.toString()}");
-            },
-          );
+          chamarExibirMensagemSucesso();
+          redirecionarTelaSelecaoVoluntarios();
+        },
+        onError: (e) {
+          setState(() {
+            exibirWidgetCarregamento = false;
+          });
+          chamarExibirMensagemErro("Erro ao cadastrar : ${e.toString()}");
+        },
+      );
     } catch (e) {
       setState(() {
         exibirWidgetCarregamento = false;
@@ -197,20 +221,20 @@ class _TelaAtualizarDadosVoluntarioState
         nomeCadastro =
             nomeVoluntarioControle.text
                 .trim()
-                .replaceAll(" ", "_")
+                .replaceAll(RegExp(r'\s+'), '_')
                 .toLowerCase();
         nomeCategoriaVoluntario =
             categoriaVoluntarioControle.text
                 .trim()
-                .replaceAll(" ", "_")
+                .replaceAll(RegExp(r'\s+'), '_')
                 .toLowerCase();
-        if (observacaoVoluntarioControle.text.isEmpty) {
+        if (observacaoVoluntarioControle.text.trim().isEmpty) {
           observacaoVoluntario = Textos.observacaoSem;
         } else {
           observacaoVoluntario =
               observacaoVoluntarioControle.text
                   .trim()
-                  .replaceAll(" ", "_")
+                  .replaceAll(RegExp(r'\s+'), '_')
                   .toLowerCase();
         }
         atualizarDadosVoluntario();
@@ -244,7 +268,7 @@ class _TelaAtualizarDadosVoluntarioState
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde);
             } else {
               return Scaffold(
                 appBar: AppBar(
@@ -293,9 +317,9 @@ class _TelaAtualizarDadosVoluntarioState
                                           Container(
                                             margin: EdgeInsets.all(20),
                                             width:
-                                                MetodosAuxiliares.ajustarTamanhoTextField(
-                                                  larguraTela,
-                                                ),
+                                            MetodosAuxiliares.ajustarTamanhoTextField(
+                                              larguraTela,
+                                            ),
                                             child: TextFormField(
                                               decoration: InputDecoration(
                                                 label: Text(
@@ -304,7 +328,7 @@ class _TelaAtualizarDadosVoluntarioState
                                                 ),
                                               ),
                                               controller:
-                                                  nomeVoluntarioControle,
+                                              nomeVoluntarioControle,
                                               onFieldSubmitted: (value) {
                                                 validarCampoEChamarCadastrar();
                                               },
@@ -319,9 +343,9 @@ class _TelaAtualizarDadosVoluntarioState
                                           Container(
                                             margin: EdgeInsets.all(20),
                                             width:
-                                                MetodosAuxiliares.ajustarTamanhoTextField(
-                                                  larguraTela,
-                                                ),
+                                            MetodosAuxiliares.ajustarTamanhoTextField(
+                                              larguraTela,
+                                            ),
                                             child: TextFormField(
                                               decoration: InputDecoration(
                                                 label: Text(
@@ -329,11 +353,11 @@ class _TelaAtualizarDadosVoluntarioState
                                                       .labelTextFieldCategoriaVoluntario,
                                                 ),
                                                 hintText:
-                                                    Textos
-                                                        .labelHintCategoriaVoluntario,
+                                                Textos
+                                                    .labelHintCategoriaVoluntario,
                                               ),
                                               controller:
-                                                  categoriaVoluntarioControle,
+                                              categoriaVoluntarioControle,
                                               onFieldSubmitted: (value) {
                                                 validarCampoEChamarCadastrar();
                                               },
@@ -348,9 +372,9 @@ class _TelaAtualizarDadosVoluntarioState
                                           Container(
                                             margin: EdgeInsets.all(20),
                                             width:
-                                                MetodosAuxiliares.ajustarTamanhoTextField(
-                                                  larguraTela,
-                                                ),
+                                            MetodosAuxiliares.ajustarTamanhoTextField(
+                                              larguraTela,
+                                            ),
                                             child: TextFormField(
                                               decoration: InputDecoration(
                                                 label: Text(
@@ -358,11 +382,11 @@ class _TelaAtualizarDadosVoluntarioState
                                                       .labelTextFieldObservacao,
                                                 ),
                                                 hintText:
-                                                    Textos
-                                                        .labelHintObservacaoVoluntario,
+                                                Textos
+                                                    .labelHintObservacaoVoluntario,
                                               ),
                                               controller:
-                                                  observacaoVoluntarioControle,
+                                              observacaoVoluntarioControle,
                                               onFieldSubmitted: (value) {
                                                 validarCampoEChamarCadastrar();
                                               },
@@ -397,13 +421,13 @@ class _TelaAtualizarDadosVoluntarioState
                               child: SizedBox(
                                 height: alturaTela * 0.5,
                                 width:
-                                    Platform.isAndroid || Platform.isIOS
-                                        ? larguraTela
-                                        : larguraTela * 0.7,
+                                Platform.isAndroid || Platform.isIOS
+                                    ? larguraTela
+                                    : larguraTela * 0.7,
                                 child: ListView(
                                   children: [
                                     ...listaDiasSemana.map(
-                                      (e) => checkBoxPersonalizado(e),
+                                          (e) => checkBoxPersonalizado(e),
                                     ),
                                   ],
                                 ),

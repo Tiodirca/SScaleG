@@ -25,6 +25,7 @@ dependencies:
   # utilizado para salvar
   # pdf na web
   universal_html: ^2.2.1
+  # HTTP seguro para chamar a Cloud Function (a chave Gemini fica no servidor).
   http: ^1.2.0
   # necessario para notificacao elegante
   elegant_notification: ^2.5.4
@@ -32,6 +33,7 @@ dependencies:
   shared_preferences: ^2.5.3
   # necessario para rodar firebase
   firebase_core: ^5.1.0
+  # Token Firebase Authentication enviado à Cloud Function.
   firebase_auth: ^7.0.1
   firebase_database: ^13.0.1
   cloud_firestore: ^7.1.0

@@ -53,6 +53,15 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
   String nomeDocumentoFireBase = Constantes.fireBaseDadosCadastrados;
   TextEditingController textoPesquisa = TextEditingController(text: "");
 
+  static const Set<String> _conectoresMinusculos = {
+    'da',
+    'de',
+    'do',
+    'das',
+    'dos',
+    'e',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -147,24 +156,86 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
         chave.toString() == Constantes.excluir;
   }
 
+  String _padronizarCapitalizacaoNome(String nome) {
+    final limpo = nome.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (limpo.isEmpty || limpo == '-') return limpo;
+
+    final palavras = limpo.toLowerCase().split(' ');
+    return palavras
+        .asMap()
+        .entries
+        .map((entry) {
+          final int idx = entry.key;
+          final String palavra = entry.value;
+          if (palavra.isEmpty) return palavra;
+          if (idx > 0 && _conectoresMinusculos.contains(palavra)) {
+            return palavra;
+          }
+          return palavra[0].toUpperCase() + palavra.substring(1);
+        })
+        .join(' ');
+  }
+
+  List<String> _separarNomesCelula(String texto) {
+    final normalizado = texto.replaceAll('_', ' ').replaceAll('\n', ' / ');
+    if (normalizado.trim().isEmpty || normalizado.trim() == '-') {
+      return [];
+    }
+
+    return normalizado
+        .split(RegExp(r'\s*(?:/|,|&|\s+e\s+)\s*', caseSensitive: false))
+        .map((parte) => parte.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .where((parte) => parte.isNotEmpty && parte != '-')
+        .toList();
+  }
+
+  String _formatarPrimeiroSegundoNome(String nomeCompleto) {
+    final padronizado = _padronizarCapitalizacaoNome(nomeCompleto);
+    if (padronizado.isEmpty || padronizado == '-') return padronizado;
+
+    final partes = padronizado.split(' ');
+    if (partes.length == 1) return partes[0];
+
+    final primeiroNome = partes[0];
+    int indiceSobrenome = 1;
+
+    while (indiceSobrenome < partes.length &&
+        _conectoresMinusculos.contains(partes[indiceSobrenome].toLowerCase())) {
+      indiceSobrenome++;
+    }
+
+    if (indiceSobrenome < partes.length) {
+      return '$primeiroNome ${partes[indiceSobrenome]}';
+    }
+
+    return '$primeiroNome ${partes[1]}';
+  }
+
+  String _formatarListaNomesExibicao(String valorCelula) {
+    final bruto = valorCelula.replaceAll('_', ' ').trim();
+    if (bruto.isEmpty || bruto == '-') return bruto;
+
+    final nomes = _separarNomesCelula(bruto);
+    if (nomes.isEmpty) return _padronizarCapitalizacaoNome(bruto);
+
+    return nomes.map(_formatarPrimeiroSegundoNome).join(' e ');
+  }
+
   Map _aplicarOrdemColunasNoMap(Map mapaBase, List<dynamic> colunasDinamicas) {
     final Map mapaOrdenado = {};
 
-    // 1. Mantém colunas fixas iniciais (Data e Horário de Trabalho)
     for (final entry in mapaBase.entries) {
       if (_isColunaFixaInicio(entry.key)) {
         mapaOrdenado[entry.key] = entry.value;
       }
     }
 
-    // 2. Aplica a ordem personalizada das colunas dinâmicas
     for (final coluna in colunasDinamicas) {
       if (mapaBase.containsKey(coluna)) {
         mapaOrdenado[coluna] = mapaBase[coluna];
       }
     }
 
-    // 3. Inclui qualquer coluna dinâmica nova caso exista
     for (final entry in mapaBase.entries) {
       if (!_isColunaFixaInicio(entry.key) &&
           !_isColunaFixaFim(entry.key) &&
@@ -196,6 +267,141 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
     }
   }
 
+  List<MapEntry<String, int>> _calcularContagemVoluntarios() {
+    final Map<String, int> contagemNormalizada = {};
+    final Map<String, String> exibicaoNomeCurto = {};
+
+    for (final linha in listaLinhaEscalaOrdenada) {
+      if (linha is Map) {
+        for (final entry in linha.entries) {
+          if (_isColunaFixaInicio(entry.key) || _isColunaFixaFim(entry.key)) {
+            continue;
+          }
+
+          final valorBruto = entry.value?.toString().trim() ?? '';
+          final nomes = _separarNomesCelula(valorBruto);
+
+          for (final nome in nomes) {
+            final nomeCurto = _formatarPrimeiroSegundoNome(nome);
+            if (nomeCurto.isEmpty || nomeCurto == '-') continue;
+
+            final chaveNormalizada = nomeCurto.toLowerCase();
+            contagemNormalizada[chaveNormalizada] =
+                (contagemNormalizada[chaveNormalizada] ?? 0) + 1;
+            exibicaoNomeCurto.putIfAbsent(chaveNormalizada, () => nomeCurto);
+          }
+        }
+      }
+    }
+
+    final listaOrdenada =
+        contagemNormalizada.entries
+            .map((e) => MapEntry(exibicaoNomeCurto[e.key] ?? e.key, e.value))
+            .toList();
+
+    listaOrdenada.sort((a, b) {
+      final cmpQtd = b.value.compareTo(a.value);
+      if (cmpQtd != 0) return cmpQtd;
+      return a.key.toLowerCase().compareTo(b.key.toLowerCase());
+    });
+
+    return listaOrdenada;
+  }
+
+  Future<void> abrirDialogContagemVoluntarios() async {
+    final contagem = _calcularContagemVoluntarios();
+    final textoFormatado = contagem
+        .map((e) => '${e.key} = ${e.value}')
+        .join('\n');
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.groups, color: PaletaCores.corAzulEscuro),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Contagem de Voluntários',
+                  style: TextStyle(color: Colors.black, fontSize: 18),
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 350,
+            height: 350,
+            child:
+                contagem.isEmpty
+                    ? const Center(
+                      child: Text(
+                        'Nenhum voluntário encontrado na escala.',
+                        style: TextStyle(color: Colors.black),
+                      ),
+                    )
+                    : ListView.separated(
+                      itemCount: contagem.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final item = contagem[index];
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                          ),
+                          title: Text(
+                            item.key,
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          trailing: Text(
+                            item.value == 1 ? '1 vez' : '${item.value} vezes',
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+          ),
+          actions: [
+            if (contagem.isNotEmpty)
+              TextButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: textoFormatado));
+                  if (context.mounted) {
+                    MetodosAuxiliares.exibirMensagens(
+                      Constantes.tipoNotificacaoSucesso,
+                      'Contagem copiada!',
+                      context,
+                    );
+                  }
+                },
+                icon: const Icon(Icons.copy, size: 18),
+                label: const Text('Copiar'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text(
+                'Fechar',
+                style: TextStyle(
+                  color: PaletaCores.corAzulEscuro,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> abrirDialogOrdenarColunas() async {
     final List<dynamic> listaTemporaria = List<dynamic>.from(
       ordemColunasPersonalizada,
@@ -207,7 +413,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
         return StatefulBuilder(
           builder: (context, setStateDialog) {
             return AlertDialog(
-              title:  Text(
+              title: Text(
                 Textos.telaEscalaDetalhadaLegandaToolTipOrganizarColunas,
                 style: TextStyle(color: Colors.black),
               ),
@@ -269,7 +475,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
                   child: const Text(
                     "Aplicar",
                     style: TextStyle(
-                      color: PaletaCores.corAzulEscuro,
+                      color: Colors.black,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -364,7 +570,10 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
     linhasDataRow.addAll([
       DataRow(
         cells: [
-          ...listaItem.map((e) {
+          ...listaItem.asMap().entries.map((entry) {
+            final int indiceColuna = entry.key;
+            final dynamic e = entry.value;
+
             if (e.toString() == Constantes.editar) {
               return DataCell(
                 SizedBox(
@@ -430,12 +639,18 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
                 ),
               );
             } else {
+              final bool isColunaVoluntario = indiceColuna >= 2;
+              final String textoExibicao =
+                  isColunaVoluntario
+                      ? _formatarListaNomesExibicao(e.toString())
+                      : e.toString().replaceAll("_", " ");
+
               return DataCell(
                 Container(
-                  decoration: validarNomeFoco(e.replaceAll("_", " ")),
-                  width: 90,
+                  decoration: validarNomeFoco(textoExibicao),
+                  width: 110,
                   child: SingleChildScrollView(
-                    child: Text(e.toString(), textAlign: TextAlign.center),
+                    child: Text(textoExibicao, textAlign: TextAlign.center),
                   ),
                 ),
               );
@@ -669,7 +884,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
 
   Widget botoesAcoes(String nomeBotao) => SizedBox(
     height: 40,
-    width: 110,
+    width: 95,
     child: FloatingActionButton(
       elevation: 0,
       heroTag: nomeBotao,
@@ -682,6 +897,8 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
           redirecionarTelaCadastroItem();
         } else if (nomeBotao == Textos.btnBaixarPDF) {
           redirecionarTelaConfigurarPDFBaixar();
+        } else if (nomeBotao == Textos.btnContagemVoluntario) {
+          abrirDialogContagemVoluntarios();
         } else if (nomeBotao == Textos.btnRecarregar) {
           setState(() {
             exibirWidgetCarregamento = true;
@@ -696,7 +913,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
           Text(
             nomeBotao,
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black),
+            style: TextStyle(color: Colors.black, fontSize: 12),
           ),
         ],
       ),
@@ -760,7 +977,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde);
             } else {
               return Scaffold(
                 appBar: AppBar(
@@ -1025,6 +1242,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
                           children: [
                             botoesAcoes(Textos.btnBaixarPDF),
                             botoesAcoes(Textos.telaObservacaoTitulo),
+                            botoesAcoes(Textos.btnContagemVoluntario),
                             botoesAcoes(Textos.btnAdicionar),
                           ],
                         ),

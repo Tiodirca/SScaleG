@@ -182,7 +182,7 @@ class _RegraLocalIA {
         json['vagasQuandoCondicaoNaoAtendida'],
       ),
       permiteReutilizacaoSeNecessario:
-          json['permiteReutilizacaoSeNecessario'] == true,
+      json['permiteReutilizacaoSeNecessario'] == true,
     );
   }
 }
@@ -207,9 +207,9 @@ class _TelaCarregamentoEscala extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight:
-                      (constraints.maxHeight - 40)
-                          .clamp(0.0, constraints.maxHeight)
-                          .toDouble(),
+                  (constraints.maxHeight - 40)
+                      .clamp(0.0, constraints.maxHeight)
+                      .toDouble(),
                 ),
                 child: Center(
                   child: ConstrainedBox(
@@ -313,10 +313,12 @@ class TelaGerarEscala extends StatefulWidget {
 }
 
 class _TelaGerarEscalaState extends State<TelaGerarEscala> {
-  static const String _geminiApiKeyEnv = String.fromEnvironment(
+  // A chave é recebida do arquivo env.json por --dart-define-from-file.
+  // Ela não deve ser escrita diretamente neste arquivo Dart.
+  static const String _geminiApiKey = String.fromEnvironment(
     'GEMINI_API_KEY',
+    defaultValue: '',
   );
-  static const String _geminiApiKeyLocal = '';
 
   // Estratégias por tipo de análise: Flash-Lite é mais rápido para regras
   // pessoais simples; Flash 3.8 recebe observações de locais, que costumam
@@ -329,11 +331,6 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
   ];
-
-  String get _geminiApiKey =>
-      _geminiApiKeyEnv.trim().isNotEmpty
-          ? _geminiApiKeyEnv
-          : _geminiApiKeyLocal;
 
   bool exibirWidgetCarregamento = false;
   String etapaCarregamento = 'Preparando a geração da escala...';
@@ -349,14 +346,14 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
   );
 
   List<CheckBoxModeloLocalTrabalho> locaisSorteioVoluntarios =
-      List<CheckBoxModeloLocalTrabalho>.from(
-        PassarPegarDados.recuperarNomesLocaisTrabalho(),
-      );
+  List<CheckBoxModeloLocalTrabalho>.from(
+    PassarPegarDados.recuperarNomesLocaisTrabalho(),
+  );
 
   List<CheckBoxModeloVoluntario> nomeVoluntarios =
-      List<CheckBoxModeloVoluntario>.from(
-        PassarPegarDados.recuperarNomesVoluntarios(),
-      );
+  List<CheckBoxModeloVoluntario>.from(
+    PassarPegarDados.recuperarNomesVoluntarios(),
+  );
 
   TextEditingController nomeEscala = TextEditingController(text: "");
   Random random = Random();
@@ -415,31 +412,31 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
 
   void recuperarHorarioDefinidoInicioTrabalho() {
     final horarioInicioSemana =
-        PassarPegarDados.recuperarHorarioSemanaDefinido();
+    PassarPegarDados.recuperarHorarioSemanaDefinido();
     final horarioInicioFinalSemana =
-        PassarPegarDados.recuperarHorarioFinalSemanaDefinido();
+    PassarPegarDados.recuperarHorarioFinalSemanaDefinido();
     final horarioTrocaTurnoSemana =
-        PassarPegarDados.recuperarHorarioTrocaTurnoSemanaDefinido();
+    PassarPegarDados.recuperarHorarioTrocaTurnoSemanaDefinido();
     final horarioTrocaTurnoFinalSemana =
-        PassarPegarDados.recuperarHorarioTrocaTurnoFinalSemanaDefinido();
+    PassarPegarDados.recuperarHorarioTrocaTurnoFinalSemanaDefinido();
 
     horarioSemana =
-        horarioTrocaTurnoSemana.isNotEmpty
-            ? '$horarioInicioSemana$horarioTrocaTurnoSemana'
-            : horarioInicioSemana;
+    horarioTrocaTurnoSemana.isNotEmpty
+        ? '$horarioInicioSemana $horarioTrocaTurnoSemana'
+        : horarioInicioSemana;
 
     horarioFinalSemana =
-        horarioTrocaTurnoFinalSemana.isNotEmpty
-            ? '$horarioInicioFinalSemana$horarioTrocaTurnoFinalSemana'
-            : horarioInicioFinalSemana;
+    horarioTrocaTurnoFinalSemana.isNotEmpty
+        ? '$horarioInicioFinalSemana $horarioTrocaTurnoFinalSemana'
+        : horarioInicioFinalSemana;
   }
 
   String _normalizar(String texto) {
     return texto
         .toLowerCase()
         .trim()
-        // As observações podem vir do banco em snake_case:
-        // "sem_observações" deve ser tratado como "sem observações".
+    // As observações podem vir do banco em snake_case:
+    // "sem_observações" deve ser tratado como "sem observações".
         .replaceAll('_', ' ')
         .replaceAll(RegExp(r'[áàâãä]'), 'a')
         .replaceAll(RegExp(r'[éèêë]'), 'e')
@@ -501,19 +498,19 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
         regraIA.vagasQuandoCondicaoNaoAtendida != null) {
       final condicaoAtendida = regraIA.locaisCondicaoVagas.any((origem) {
         return locaisSorteioVoluntarios.any(
-          (selecionado) =>
+              (selecionado) =>
               _localCorrespondeCondicaoVagas(origem, selecionado.nome),
         );
       });
       final quantidade =
-          condicaoAtendida
-              ? regraIA.vagasQuandoCondicaoAtendida!
-              : regraIA.vagasQuandoCondicaoNaoAtendida!;
+      condicaoAtendida
+          ? regraIA.vagasQuandoCondicaoAtendida!
+          : regraIA.vagasQuandoCondicaoNaoAtendida!;
       debugPrint(
         '[ESCALA] Vagas condicionais de "${local.nome}": '
-        'condição ${condicaoAtendida ? "atendida" : "não atendida"}; '
-        'locais avaliados=${regraIA.locaisCondicaoVagas}; '
-        'quantidade aplicada=$quantidade.',
+            'condição ${condicaoAtendida ? "atendida" : "não atendida"}; '
+            'locais avaliados=${regraIA.locaisCondicaoVagas}; '
+            'quantidade aplicada=$quantidade.',
       );
       return quantidade;
     }
@@ -523,11 +520,11 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     }
 
     final obs =
-        "${local.observacaoLocal} ${local.diasLocalObservacao}".toLowerCase();
+    "${local.observacaoLocal} ${local.diasLocalObservacao}".toLowerCase();
     final mencionaDuasVagas =
         RegExp(r'\b0?2\b').hasMatch(obs) ||
-        obs.contains('duas') ||
-        obs.contains('precisa_de_02_pessoas');
+            obs.contains('duas') ||
+            obs.contains('precisa_de_02_pessoas');
     if (mencionaDuasVagas) {
       return 2;
     }
@@ -570,16 +567,16 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
         ).convert(_prepararDadoParaLog(dados));
       } catch (erro) {
         texto =
-            '$dados\n[AVISO] Não foi possível formatar os dados do log: $erro';
+        '$dados\n[AVISO] Não foi possível formatar os dados do log: $erro';
       }
     }
 
     const int tamanhoBloco = 800;
     for (int inicio = 0; inicio < texto.length; inicio += tamanhoBloco) {
       final int fim =
-          (inicio + tamanhoBloco < texto.length)
-              ? inicio + tamanhoBloco
-              : texto.length;
+      (inicio + tamanhoBloco < texto.length)
+          ? inicio + tamanhoBloco
+          : texto.length;
       debugPrint(texto.substring(inicio, fim));
     }
   }
@@ -603,11 +600,11 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     if (texto.isEmpty) return;
 
     final avisosAtuais =
-        avisoGeminiCarregamento
-            .split('\n\n')
-            .map((item) => item.trim())
-            .where((item) => item.isNotEmpty)
-            .toList();
+    avisoGeminiCarregamento
+        .split('\n\n')
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
     if (avisosAtuais.contains(texto)) return;
 
     avisosAtuais.add(texto);
@@ -627,7 +624,7 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
       _consultasGeminiComFallback++;
       _adicionarAvisoGemini(
         'O Gemini não conseguiu analisar uma ou mais observações. '
-        'Para esses casos, o aplicativo está utilizando a interpretação local.',
+            'Para esses casos, o aplicativo está utilizando a interpretação local.',
       );
     }
   }
@@ -644,9 +641,9 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
   }
 
   Future<Map<String, dynamic>?> _chamarGeminiJson(
-    String prompt, {
-    bool priorizarVelocidade = true,
-  }) async {
+      String prompt, {
+        bool priorizarVelocidade = true,
+      }) async {
     if (_geminiApiKey.trim().isEmpty) {
       debugPrint(
         '[GEMINI] API key não configurada. Será usada a interpretação local das observações.',
@@ -655,10 +652,10 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     }
 
     final modelos =
-        priorizarVelocidade ? _modelosGeminiRapidos : _modelosGeminiPrecisos;
+    priorizarVelocidade ? _modelosGeminiRapidos : _modelosGeminiPrecisos;
     debugPrint(
       '[GEMINI] Estratégia=${priorizarVelocidade ? 'velocidade' : 'interpretação detalhada'}; '
-      'ordem de modelos=$modelos.',
+          'ordem de modelos=$modelos.',
     );
 
     for (int indiceModelo = 0; indiceModelo < modelos.length; indiceModelo++) {
@@ -668,7 +665,7 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
       final maxTentativas = indiceModelo == 0 ? 2 : 1;
       final timeoutSegundos = modelo == 'gemini-3.5-flash-lite' ? 10 : 14;
       final thinkingLevel =
-          modelo == 'gemini-3.5-flash-lite' ? 'MINIMAL' : 'LOW';
+      modelo == 'gemini-3.5-flash-lite' ? 'MINIMAL' : 'LOW';
 
       for (int tentativa = 1; tentativa <= maxTentativas; tentativa++) {
         try {
@@ -678,36 +675,36 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
 
           final response = await http
               .post(
-                uri,
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-goog-api-key': _geminiApiKey.trim(),
-                },
-                body: jsonEncode({
-                  'systemInstruction': {
-                    'parts': [
-                      {
-                        'text':
-                            'Você é um classificador rigoroso de regras para escala de voluntários. Extraia todas as restrições explícitas, principalmente turno exclusivo, frequência por mês, dias indisponíveis e locais permitidos/proibidos. Não trate preferência como proibição. Não invente regras. Antes de responder, confira se cada regra do texto foi representada na chave JSON correta. Retorne somente JSON válido.',
-                      },
-                    ],
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': _geminiApiKey.trim(),
+            },
+            body: jsonEncode({
+              'systemInstruction': {
+                'parts': [
+                  {
+                    'text':
+                    'Você é um classificador rigoroso de regras para escala de voluntários. Extraia todas as restrições explícitas, principalmente turno exclusivo, frequência por mês, dias indisponíveis e locais permitidos/proibidos. Não trate preferência como proibição. Não invente regras. Antes de responder, confira se cada regra do texto foi representada na chave JSON correta. Retorne somente JSON válido.',
                   },
-                  'contents': [
-                    {
-                      'parts': [
-                        {'text': prompt},
-                      ],
-                    },
+                ],
+              },
+              'contents': [
+                {
+                  'parts': [
+                    {'text': prompt},
                   ],
-                  'generationConfig': {
-                    'responseMimeType': 'application/json',
-                    // O JSON esperado é pequeno. Limitar tokens e esforço de
-                    // pensamento reduz a latência sem retirar os campos exigidos.
-                    'maxOutputTokens': 2048,
-                    'thinkingConfig': {'thinkingLevel': thinkingLevel},
-                  },
-                }),
-              )
+                },
+              ],
+              'generationConfig': {
+                'responseMimeType': 'application/json',
+                // O JSON esperado é pequeno. Limitar tokens e esforço de
+                // pensamento reduz a latência sem retirar os campos exigidos.
+                'maxOutputTokens': 2048,
+                'thinkingConfig': {'thinkingLevel': thinkingLevel},
+              },
+            }),
+          )
               .timeout(Duration(seconds: timeoutSegundos));
 
           if (response.statusCode != 200) {
@@ -727,7 +724,16 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
               504,
             }.contains(response.statusCode);
 
-            if (erroTemporario && tentativa < maxTentativas) {
+            if (response.statusCode == 429) {
+              debugPrint(
+                '[GEMINI] HTTP 429: limite de uso ou cota atingida em $modelo. '
+                    'Não haverá repetição nesse modelo; será tentado o modelo alternativo.',
+              );
+            }
+
+            if (erroTemporario &&
+                response.statusCode != 429 &&
+                tentativa < maxTentativas) {
               final espera = Duration(
                 milliseconds: 1500 + random.nextInt(1000),
               );
@@ -746,8 +752,8 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
             if (response.statusCode == 401 || response.statusCode == 403) {
               _adicionarAvisoGemini(
                 'A chave do Gemini foi recusada (HTTP ${response.statusCode}). '
-                'Confira a chave e as permissões do projeto. O aplicativo '
-                'continuará com a interpretação local quando possível.',
+                    'Confira a chave e as permissões do projeto. O aplicativo '
+                    'continuará com a interpretação local quando possível.',
               );
               return null;
             }
@@ -810,11 +816,11 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
           _debugGemini('TEXTO BRUTO RETORNADO PELO GEMINI ($modelo)', rawText);
 
           final cleanJson =
-              rawText
-                  .replaceAll(RegExp(r'^```json\s*', caseSensitive: false), '')
-                  .replaceAll(RegExp(r'^```\s*'), '')
-                  .replaceAll(RegExp(r'\s*```$'), '')
-                  .trim();
+          rawText
+              .replaceAll(RegExp(r'^```json\s*', caseSensitive: false), '')
+              .replaceAll(RegExp(r'^```\s*'), '')
+              .replaceAll(RegExp(r'\s*```$'), '')
+              .trim();
 
           final dynamic parsed = jsonDecode(cleanJson);
           if (parsed is Map<String, dynamic>) {
@@ -948,8 +954,8 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     final marcadorSegundo = r'(?:segundo|2o|2º|02|2)';
     final marcadorTurno = r'(?:\s+(?:horario|turno|culto))?';
     return RegExp(
-          '\\b(?:somente|apenas|so)\\b.{0,55}\\b$marcadorSegundo$marcadorTurno\\b',
-        ).hasMatch(texto) ||
+      '\\b(?:somente|apenas|so)\\b.{0,55}\\b$marcadorSegundo$marcadorTurno\\b',
+    ).hasMatch(texto) ||
         RegExp(
           '\\b$marcadorSegundo\\b.{0,25}\\b(?:somente|apenas|so)\\b',
         ).hasMatch(texto) ||
@@ -966,8 +972,8 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     final marcadorPrimeiro = r'(?:primeiro|1o|1º|01|1)';
     final marcadorTurno = r'(?:\s+(?:horario|turno|culto))?';
     return RegExp(
-          '\\b(?:somente|apenas|so)\\b.{0,55}\\b$marcadorPrimeiro$marcadorTurno\\b',
-        ).hasMatch(texto) ||
+      '\\b(?:somente|apenas|so)\\b.{0,55}\\b$marcadorPrimeiro$marcadorTurno\\b',
+    ).hasMatch(texto) ||
         RegExp(
           '\\b$marcadorPrimeiro\\b.{0,25}\\b(?:somente|apenas|so)\\b',
         ).hasMatch(texto) ||
@@ -979,16 +985,16 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
   bool _localEhPrimeiroHorario(String nomeLocal) {
     final nome = _normalizar(nomeLocal);
     return RegExp(
-          r'\b(?:primeiro|1o|1º|01|1)\s*(?:horario|turno)\b|\b(?:horario|turno)\s*(?:primeiro|1o|1º|01|1)\b',
-        ).hasMatch(nome) ||
+      r'\b(?:primeiro|1o|1º|01|1)\s*(?:horario|turno)\b|\b(?:horario|turno)\s*(?:primeiro|1o|1º|01|1)\b',
+    ).hasMatch(nome) ||
         RegExp(r'(?:^|\s)(?:01|1|1o|1º|primeiro)$').hasMatch(nome);
   }
 
   bool _localEhSegundoHorario(String nomeLocal) {
     final nome = _normalizar(nomeLocal);
     return RegExp(
-          r'\b(?:segundo|2o|2º|02|2)\s*(?:horario|turno)\b|\b(?:horario|turno)\s*(?:segundo|2o|2º|02|2)\b',
-        ).hasMatch(nome) ||
+      r'\b(?:segundo|2o|2º|02|2)\s*(?:horario|turno)\b|\b(?:horario|turno)\s*(?:segundo|2o|2º|02|2)\b',
+    ).hasMatch(nome) ||
         RegExp(r'(?:^|\s)(?:02|2|2o|2º|segundo)$').hasMatch(nome);
   }
 
@@ -1056,7 +1062,7 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     if (!permitido) {
       debugPrint(
         '[ESCALA][FREQUÊNCIA] ${voluntario.texto} bloqueado em $mes: '
-        'limite de $limite vez(es) por mês já atingido em $diasJaEscalados.',
+            'limite de $limite vez(es) por mês já atingido em $diasJaEscalados.',
       );
     }
     return permitido;
@@ -1088,7 +1094,7 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
         .where((termo) => termo.length >= 4 && !ignorar.contains(termo));
 
     return termos.any(
-      (termo) =>
+          (termo) =>
           RegExp('\\b${RegExp.escape(termo)}s?\\b').hasMatch(textoNormalizado),
     );
   }
@@ -1114,13 +1120,13 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     // pode ser escalado alguém que está como reserva e outro de outro local".
     final fraseReservaMaisOutroLocal =
         mencionaReserva &&
-        mencionaOutroLocal &&
-        verboPermissivo &&
-        (texto.contains('pode escalar quem esta') ||
-            texto.contains('pode colocar quem esta') ||
-            texto.contains('escalar quem esta na reserva') ||
-            autorizacaoDeUsoComoAlternativa ||
-            condicaoDeFalta);
+            mencionaOutroLocal &&
+            verboPermissivo &&
+            (texto.contains('pode escalar quem esta') ||
+                texto.contains('pode colocar quem esta') ||
+                texto.contains('escalar quem esta na reserva') ||
+                autorizacaoDeUsoComoAlternativa ||
+                condicaoDeFalta);
 
     return fraseReservaMaisOutroLocal;
   }
@@ -1196,9 +1202,9 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
             texto.contains('ja escalada') ||
             texto.contains('ja trabalhando') ||
             texto.contains('ja atuando')) &&
-        RegExp(
-          r'\b(gravando|gravacao|trabalhando|atuando|escalado|escalada|servindo|ministrando)\b',
-        ).hasMatch(texto);
+            RegExp(
+              r'\b(gravando|gravacao|trabalhando|atuando|escalado|escalada|servindo|ministrando)\b',
+            ).hasMatch(texto);
 
     return temPessoa && temVerboDeAlocacao && temEstadoOuAtividadeAtual;
   }
@@ -1252,21 +1258,21 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     if (vagasCondicao == null || vagasAlternativa == null) return null;
 
     final locaisMencionados =
-        todosLocais
-            .where(
-              (candidato) =>
-                  _normalizar(candidato.nome) !=
-                      _normalizar(localDestino.nome) &&
-                  _textoMencionaLocal(trechoCondicao, candidato.nome),
-            )
-            .map((candidato) => candidato.nome)
-            .toList();
+    todosLocais
+        .where(
+          (candidato) =>
+      _normalizar(candidato.nome) !=
+          _normalizar(localDestino.nome) &&
+          _textoMencionaLocal(trechoCondicao, candidato.nome),
+    )
+        .map((candidato) => candidato.nome)
+        .toList();
     if (locaisMencionados.isEmpty) return null;
 
     debugPrint(
       '[ESCALA] Regra condicional de vagas identificada em "${localDestino.nome}": '
-      'se houver algum destes locais selecionados $locaisMencionados, '
-      'usar $vagasCondicao vaga(s); caso contrário, usar $vagasAlternativa vaga(s).',
+          'se houver algum destes locais selecionados $locaisMencionados, '
+          'usar $vagasCondicao vaga(s); caso contrário, usar $vagasAlternativa vaga(s).',
     );
 
     return _RegraVagasCondicionaisLocal(
@@ -1277,9 +1283,9 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
   }
 
   _RegraObservacaoIA _interpretarVoluntarioLocalmente(
-    CheckBoxModeloVoluntario voluntario,
-    List<CheckBoxModeloLocalTrabalho> locais,
-  ) {
+      CheckBoxModeloVoluntario voluntario,
+      List<CheckBoxModeloLocalTrabalho> locais,
+      ) {
     final texto = _normalizar(voluntario.observacao);
     final diasMencionados = _extrairDiasDoTexto(texto);
 
@@ -1291,41 +1297,41 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
         texto.contains('disponivel') && !texto.contains('nao disponivel');
 
     final diasProibidos =
-        temCompromissoOuIndisponibilidade && !mencionaDisponibilidadePositiva
-            ? diasMencionados
-            : <String>[];
+    temCompromissoOuIndisponibilidade && !mencionaDisponibilidadePositiva
+        ? diasMencionados
+        : <String>[];
 
     final turnoPrimeiroProibido =
         _somenteSegundoHorario(texto) ||
-        RegExp(r'\bnao\b.{0,35}\b(primeiro|1o|1º)\b').hasMatch(texto) ||
-        texto.contains('nao primeiro') ||
-        texto.contains('nao no primeiro');
+            RegExp(r'\bnao\b.{0,35}\b(primeiro|1o|1º)\b').hasMatch(texto) ||
+            texto.contains('nao primeiro') ||
+            texto.contains('nao no primeiro');
 
     final turnoSegundoProibido =
         _somentePrimeiroHorario(texto) ||
-        RegExp(r'\bnao\b.{0,35}\b(segundo|2o|2º)\b').hasMatch(texto) ||
-        texto.contains('nao segundo') ||
-        texto.contains('nao no segundo');
+            RegExp(r'\bnao\b.{0,35}\b(segundo|2o|2º)\b').hasMatch(texto) ||
+            texto.contains('nao segundo') ||
+            texto.contains('nao no segundo');
 
     final maximoEscalasPorMes = _extrairLimiteEscalasPorMes(texto);
 
     final temNegacao =
         texto.contains('nao') ||
-        texto.contains('exceto') ||
-        texto.contains('proibido') ||
-        texto.contains('nunca');
+            texto.contains('exceto') ||
+            texto.contains('proibido') ||
+            texto.contains('nunca');
     final temExclusividade =
         texto.contains('somente') ||
-        texto.contains('apenas') ||
-        RegExp(r'\bso\b').hasMatch(texto);
+            texto.contains('apenas') ||
+            RegExp(r'\bso\b').hasMatch(texto);
     // Em frases como "pulpito e entrada somente no primeiro horário,
     // pode escalar nos demais locais", o "somente" limita o HORÁRIO, não
     // os locais. Não transformar entrada/púlpito em locais exclusivos.
     final exclusividadeEhSomenteDeHorario =
         (_somentePrimeiroHorario(texto) || _somenteSegundoHorario(texto)) &&
-        RegExp(
-          r'\b(pode|podera|tambem pode)\b.{0,45}\b(nos demais locais|em outros locais|nos outros locais|demais locais)\b',
-        ).hasMatch(texto);
+            RegExp(
+              r'\b(pode|podera|tambem pode)\b.{0,45}\b(nos demais locais|em outros locais|nos outros locais|demais locais)\b',
+            ).hasMatch(texto);
 
     final locaisExclusivos = <String>[];
     final locaisProibidos = <String>[];
@@ -1354,9 +1360,9 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
   }
 
   _RegraLocalIA _interpretarLocalLocalmente(
-    CheckBoxModeloLocalTrabalho local,
-    List<CheckBoxModeloLocalTrabalho> todosLocais,
-  ) {
+      CheckBoxModeloLocalTrabalho local,
+      List<CheckBoxModeloLocalTrabalho> todosLocais,
+      ) {
     final texto = _normalizar(
       '${local.observacaoLocal} ${local.diasLocalObservacao}',
     );
@@ -1367,30 +1373,30 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
 
     final temExclusividade =
         texto.contains('somente') ||
-        texto.contains('apenas') ||
-        texto.contains('exclusivamente') ||
-        RegExp(r'\bso\b').hasMatch(texto);
+            texto.contains('apenas') ||
+            texto.contains('exclusivamente') ||
+            RegExp(r'\bso\b').hasMatch(texto);
 
     final temNegacao =
         texto.contains('nao') ||
-        texto.contains('exceto') ||
-        texto.contains('fora') ||
-        texto.contains('nunca') ||
-        texto.contains('proibido');
+            texto.contains('exceto') ||
+            texto.contains('fora') ||
+            texto.contains('nunca') ||
+            texto.contains('proibido');
 
     // O campo diasLocalObservacao é uma seleção explícita da tela (ex.:
     // [Domingo]); ele também funciona como whitelist quando o Gemini falha.
     final diasPermitidos =
-        diasConfigurados.isNotEmpty
-            ? diasConfigurados
-            : (temExclusividade ? diasMencionados : <String>[]);
+    diasConfigurados.isNotEmpty
+        ? diasConfigurados
+        : (temExclusividade ? diasMencionados : <String>[]);
     final negacaoRefereOutrosDias = _negacaoRefereDiasRestantes(texto);
 
     // Quando a negação se refere aos demais dias, o dia positivo não pode
     // entrar em diasProibidos. Em negação direta ("não escalar domingo"),
     // a proibição do dia prevalece, inclusive sobre metadados conflitantes.
     final diasProibidos =
-        temNegacao && !negacaoRefereOutrosDias ? diasMencionados : <String>[];
+    temNegacao && !negacaoRefereOutrosDias ? diasMencionados : <String>[];
 
     final regraVagasCondicional = _detectarVagasCondicionaisLocalmente(
       texto: texto,
@@ -1403,9 +1409,9 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
         RegExp(
           r'\b(?:precisa|necessita|exige)\s+(?:de\s+)?0*(\d+)\s*(?:pessoas|voluntarios|vagas)?\b',
         ).firstMatch(texto) ??
-        RegExp(
-          r'\b0*(\d+)\s+(?:pessoas|voluntarios|vagas)\b',
-        ).firstMatch(texto);
+            RegExp(
+              r'\b0*(\d+)\s+(?:pessoas|voluntarios|vagas)\b',
+            ).firstMatch(texto);
 
     if (regraVagasCondicional == null && matchVagas != null) {
       final quantidade = int.tryParse(matchVagas.group(1) ?? '');
@@ -1422,17 +1428,17 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
 
     final turnoPrimeiroProibido =
         texto.contains('nao primeiro') ||
-        texto.contains('nao no primeiro') ||
-        texto.contains('somente segundo') ||
-        texto.contains('apenas segundo') ||
-        RegExp(r'\bso segundo\b').hasMatch(texto);
+            texto.contains('nao no primeiro') ||
+            texto.contains('somente segundo') ||
+            texto.contains('apenas segundo') ||
+            RegExp(r'\bso segundo\b').hasMatch(texto);
 
     final turnoSegundoProibido =
         texto.contains('nao segundo') ||
-        texto.contains('nao no segundo') ||
-        texto.contains('somente primeiro') ||
-        texto.contains('apenas primeiro') ||
-        RegExp(r'\bso primeiro\b').hasMatch(texto);
+            texto.contains('nao no segundo') ||
+            texto.contains('somente primeiro') ||
+            texto.contains('apenas primeiro') ||
+            RegExp(r'\bso primeiro\b').hasMatch(texto);
 
     final locaisOrigemPermitidos = _detectarLocaisOrigemNaObservacao(
       // Considera a observação principal e o campo complementar. O parser
@@ -1462,7 +1468,7 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
       locaisCondicaoVagas: regraVagasCondicional?.locaisCondicao ?? const [],
       vagasQuandoCondicaoAtendida: regraVagasCondicional?.vagasQuandoAtendida,
       vagasQuandoCondicaoNaoAtendida:
-          regraVagasCondicional?.vagasQuandoNaoAtendida,
+      regraVagasCondicional?.vagasQuandoNaoAtendida,
       permiteReutilizacaoSeNecessario: _textoPermiteReutilizacaoSeNecessario(
         texto,
       ),
@@ -1493,22 +1499,22 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
 
     return todosLocais
         .where((candidato) {
-          if (_normalizar(candidato.nome) == _normalizar(localDestino.nome)) {
-            return false;
-          }
-          final nome = _normalizar(candidato.nome);
-          final descricao = _normalizar(
-            '${candidato.nome} ${candidato.observacaoLocal}',
-          );
-          final ehEntrevista =
-              nome.contains('entrevista') || descricao.contains('entrevista');
-          final ehGravacao =
-              nome.contains('gravacao') ||
+      if (_normalizar(candidato.nome) == _normalizar(localDestino.nome)) {
+        return false;
+      }
+      final nome = _normalizar(candidato.nome);
+      final descricao = _normalizar(
+        '${candidato.nome} ${candidato.observacaoLocal}',
+      );
+      final ehEntrevista =
+          nome.contains('entrevista') || descricao.contains('entrevista');
+      final ehGravacao =
+          nome.contains('gravacao') ||
               nome.contains('gravar') ||
               descricao.contains('gravacao') ||
               descricao.contains('gravar');
-          return ehEntrevista && ehGravacao;
-        })
+      return ehEntrevista && ehGravacao;
+    })
         .map((local) => local.nome)
         .toList();
   }
@@ -1530,7 +1536,7 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
         textoNorm.contains('adtl') && RegExp(r'\bkids\b').hasMatch(textoNorm);
     final mencionaGravacaoCulto =
         RegExp(r'\b(gravacao|gravando|gravar)\b').hasMatch(textoNorm) &&
-        RegExp(r'\bculto\b').hasMatch(textoNorm);
+            RegExp(r'\bculto\b').hasMatch(textoNorm);
     final mencionaReserva = RegExp(r'\breserva\b').hasMatch(textoNorm);
 
     final encontrados = <String>[];
@@ -1545,9 +1551,9 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
           nome.contains('entrevista') || descricao.contains('entrevista');
       final ehGravacao =
           nome.contains('gravacao') ||
-          nome.contains('gravar') ||
-          descricao.contains('gravacao') ||
-          descricao.contains('gravar');
+              nome.contains('gravar') ||
+              descricao.contains('gravacao') ||
+              descricao.contains('gravar');
       // A negativa "não colocar quem irá gravar a entrevista" vence a
       // palavra genérica "gravação" usada para indicar a mídia do culto.
       if (excluiEntrevista && ehEntrevista && ehGravacao) continue;
@@ -1595,13 +1601,13 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
           'entrevista',
         };
         final termos =
-            nome
-                .split(RegExp(r'\s+'))
-                .where((termo) => termo.length >= 4 && !ignorar.contains(termo))
-                .toList();
+        nome
+            .split(RegExp(r'\s+'))
+            .where((termo) => termo.length >= 4 && !ignorar.contains(termo))
+            .toList();
         if (termos.isNotEmpty &&
             termos.every(
-              (termo) =>
+                  (termo) =>
                   RegExp('\\b${RegExp.escape(termo)}\\b').hasMatch(textoNorm),
             )) {
           corresponde = true;
@@ -1618,7 +1624,7 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     );
     debugPrint(
       '[ESCALA] Origens permitidas para "${localDestino.nome}": $encontrados. '
-      'Origens proibidas: $proibidos',
+          'Origens proibidas: $proibidos',
     );
     return encontrados;
   }
@@ -1647,9 +1653,9 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
   }
 
   Future<Map<String, _RegraObservacaoIA>> _interpretarObservacoesComGemini(
-    List<CheckBoxModeloVoluntario> voluntarios,
-    List<CheckBoxModeloLocalTrabalho> locais,
-  ) async {
+      List<CheckBoxModeloVoluntario> voluntarios,
+      List<CheckBoxModeloLocalTrabalho> locais,
+      ) async {
     await _atualizarEtapaCarregamento(
       'Validando observações dos voluntários...',
     );
@@ -1663,7 +1669,7 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
     }
 
     for (final vol in voluntarios.where(
-      (v) => !_textoPossuiObservacaoUtil(v.observacao),
+          (v) => !_textoPossuiObservacaoUtil(v.observacao),
     )) {
       debugPrint(
         '[GEMINI] VOLUNTÁRIO IGNORADO (sem observação útil): ${vol.texto} | Observação: "${vol.observacao}"',
@@ -1672,14 +1678,14 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
 
     final nomesLocais = locais.map((l) => l.nome).toList();
     final voluntariosComObs =
-        voluntarios
-            .where((v) => _textoPossuiObservacaoUtil(v.observacao))
-            .toList();
+    voluntarios
+        .where((v) => _textoPossuiObservacaoUtil(v.observacao))
+        .toList();
 
     if (temChaveGemini && voluntariosComObs.isEmpty) {
       _adicionarAvisoGemini(
         'O Gemini não será consultado para os voluntários: nenhum deles possui '
-        'uma observação útil cadastrada. Essa etapa será ignorada.',
+            'uma observação útil cadastrada. Essa etapa será ignorada.',
       );
       await _atualizarEtapaCarregamento(
         'Nenhuma observação útil de voluntário. Pulando consulta ao Gemini...',
@@ -1691,12 +1697,12 @@ class _TelaGerarEscalaState extends State<TelaGerarEscala> {
       if (temChaveGemini) {
         await _atualizarEtapaCarregamento(
           'Consultando o Gemini: voluntário ${indice + 1} de '
-          '${voluntariosComObs.length} — ${vol.texto}...',
+              '${voluntariosComObs.length} — ${vol.texto}...',
         );
       } else {
         await _atualizarEtapaCarregamento(
           'Interpretando observação localmente: voluntário '
-          '${indice + 1} de ${voluntariosComObs.length} — ${vol.texto}...',
+              '${indice + 1} de ${voluntariosComObs.length} — ${vol.texto}...',
         );
       }
       try {
@@ -1730,19 +1736,19 @@ Retorne exatamente estas chaves: locaisExclusivos, locaisProibidos, diasProibido
           'observacaoOriginal': vol.observacao,
           'locaisDisponiveis': nomesLocais,
           'promptEnviado':
-              temChaveGemini
-                  ? prompt
-                  : 'Gemini sem chave; será usado fallback local.',
+          temChaveGemini
+              ? prompt
+              : 'Gemini sem chave; será usado fallback local.',
         });
 
         final parsedMap =
-            temChaveGemini
-                ? await _chamarGeminiJson(prompt, priorizarVelocidade: true)
-                : null;
+        temChaveGemini
+            ? await _chamarGeminiJson(prompt, priorizarVelocidade: true)
+            : null;
         _registrarConsultaGemini(parsedMap);
         final regraFallback = _interpretarVoluntarioLocalmente(vol, locais);
         final regraGemini =
-            parsedMap == null ? null : _RegraObservacaoIA.fromJson(parsedMap);
+        parsedMap == null ? null : _RegraObservacaoIA.fromJson(parsedMap);
 
         // Mantém as regras retornadas pelo Gemini e complementa campos vazios
         // com regras locais conservadoras, inclusive quando a API falha.
@@ -1754,44 +1760,44 @@ Retorne exatamente estas chaves: locaisExclusivos, locaisProibidos, diasProibido
         ];
         // Se IA e parser local discordarem, prevalece o limite mais restritivo.
         final maximoEscalasPorMes =
-            limitesMensais.isEmpty
-                ? null
-                : limitesMensais.reduce((a, b) => a < b ? a : b);
+        limitesMensais.isEmpty
+            ? null
+            : limitesMensais.reduce((a, b) => a < b ? a : b);
 
         final exclusividadeEhSomenteDeHorario =
             (_somentePrimeiroHorario(vol.observacao) ||
                 _somenteSegundoHorario(vol.observacao)) &&
-            RegExp(
-              r'\b(pode|podera|tambem pode)\b.{0,45}\b(nos demais locais|em outros locais|nos outros locais|demais locais)\b',
-            ).hasMatch(_normalizar(vol.observacao));
+                RegExp(
+                  r'\b(pode|podera|tambem pode)\b.{0,45}\b(nos demais locais|em outros locais|nos outros locais|demais locais)\b',
+                ).hasMatch(_normalizar(vol.observacao));
 
         final regraConvertida = _RegraObservacaoIA(
           // Se "somente" se refere ao horário e a observação libera os demais
           // locais, não aceitar locaisExclusivos inventados pela IA.
           locaisExclusivos:
-              exclusividadeEhSomenteDeHorario
-                  ? const <String>[]
-                  : (regraGemini != null &&
-                          regraGemini.locaisExclusivos.isNotEmpty
-                      ? regraGemini.locaisExclusivos
-                      : regraFallback.locaisExclusivos),
+          exclusividadeEhSomenteDeHorario
+              ? const <String>[]
+              : (regraGemini != null &&
+              regraGemini.locaisExclusivos.isNotEmpty
+              ? regraGemini.locaisExclusivos
+              : regraFallback.locaisExclusivos),
           locaisProibidos:
-              regraGemini != null && regraGemini.locaisProibidos.isNotEmpty
-                  ? regraGemini.locaisProibidos
-                  : regraFallback.locaisProibidos,
+          regraGemini != null && regraGemini.locaisProibidos.isNotEmpty
+              ? regraGemini.locaisProibidos
+              : regraFallback.locaisProibidos,
           diasProibidos:
-              <String>{
-                if (regraGemini != null) ...regraGemini.diasProibidos,
-                ...regraFallback.diasProibidos,
-              }.toList(),
+          <String>{
+            if (regraGemini != null) ...regraGemini.diasProibidos,
+            ...regraFallback.diasProibidos,
+          }.toList(),
           turnosProibidos:
-              (_somenteSegundoHorario(vol.observacao) ||
-                      _somentePrimeiroHorario(vol.observacao))
-                  ? regraFallback.turnosProibidos
-                  : <String>{
-                    if (regraGemini != null) ...regraGemini.turnosProibidos,
-                    ...regraFallback.turnosProibidos,
-                  }.toList(),
+          (_somenteSegundoHorario(vol.observacao) ||
+              _somentePrimeiroHorario(vol.observacao))
+              ? regraFallback.turnosProibidos
+              : <String>{
+            if (regraGemini != null) ...regraGemini.turnosProibidos,
+            ...regraFallback.turnosProibidos,
+          }.toList(),
           maximoEscalasPorMes: maximoEscalasPorMes,
         );
 
@@ -1820,9 +1826,9 @@ Retorne exatamente estas chaves: locaisExclusivos, locaisProibidos, diasProibido
               'maximoEscalasPorMes': regraConvertida.maximoEscalasPorMes,
             },
             'origem':
-                parsedMap == null
-                    ? 'fallback_local'
-                    : 'gemini_com_complemento_local',
+            parsedMap == null
+                ? 'fallback_local'
+                : 'gemini_com_complemento_local',
           },
         );
       } catch (e, stackTrace) {
@@ -1846,25 +1852,25 @@ Retorne exatamente estas chaves: locaisExclusivos, locaisProibidos, diasProibido
   }
 
   Future<Map<String, _RegraLocalIA>> _interpretarLocaisComGemini(
-    List<CheckBoxModeloLocalTrabalho> locais,
-  ) async {
+      List<CheckBoxModeloLocalTrabalho> locais,
+      ) async {
     await _atualizarEtapaCarregamento(
       'Validando observações dos locais de trabalho...',
     );
     final Map<String, _RegraLocalIA> mapaLocais = {};
     final temChaveGemini = _geminiApiKey.trim().isNotEmpty;
     final locaisComObs =
-        locais.where((local) {
-          final observacao =
-              '${local.observacaoLocal} ${local.diasLocalObservacao}'.trim();
-          return _textoPossuiObservacaoUtil(observacao);
-        }).toList();
+    locais.where((local) {
+      final observacao =
+      '${local.observacaoLocal} ${local.diasLocalObservacao}'.trim();
+      return _textoPossuiObservacaoUtil(observacao);
+    }).toList();
     int indiceLocal = 0;
 
     if (temChaveGemini && locaisComObs.isEmpty) {
       _adicionarAvisoGemini(
         'O Gemini não será consultado para os locais: nenhum local possui '
-        'uma observação útil cadastrada. Essa etapa será ignorada.',
+            'uma observação útil cadastrada. Essa etapa será ignorada.',
       );
       await _atualizarEtapaCarregamento(
         'Nenhuma observação útil nos locais. Pulando consulta ao Gemini...',
@@ -1879,7 +1885,7 @@ Retorne exatamente estas chaves: locaisExclusivos, locaisProibidos, diasProibido
 
     for (final local in locais) {
       final obsCompleta =
-          '${local.observacaoLocal} ${local.diasLocalObservacao}'.trim();
+      '${local.observacaoLocal} ${local.diasLocalObservacao}'.trim();
       if (!_textoPossuiObservacaoUtil(obsCompleta)) {
         debugPrint(
           '[GEMINI] LOCAL IGNORADO (sem observação útil): ${local.nome} | Observação: "$obsCompleta"',
@@ -1891,27 +1897,27 @@ Retorne exatamente estas chaves: locaisExclusivos, locaisProibidos, diasProibido
       if (temChaveGemini) {
         await _atualizarEtapaCarregamento(
           'Consultando o Gemini: local $indiceLocal de '
-          '${locaisComObs.length} — ${local.nome}...',
+              '${locaisComObs.length} — ${local.nome}...',
         );
       } else {
         await _atualizarEtapaCarregamento(
           'Interpretando observação localmente: local $indiceLocal de '
-          '${locaisComObs.length} — ${local.nome}...',
+              '${locaisComObs.length} — ${local.nome}...',
         );
       }
 
       try {
         final catalogoLocais =
-            locais
-                .map(
-                  (item) => {
-                    'nome': item.nome,
-                    'observacao':
-                        '${item.observacaoLocal} ${item.diasLocalObservacao}'
-                            .trim(),
-                  },
-                )
-                .toList();
+        locais
+            .map(
+              (item) => {
+            'nome': item.nome,
+            'observacao':
+            '${item.observacaoLocal} ${item.diasLocalObservacao}'
+                .trim(),
+          },
+        )
+            .toList();
 
         final prompt = '''
 Analise a observação de um local de trabalho em uma escala e retorne APENAS um JSON válido.
@@ -1956,19 +1962,19 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
           'local': local.nome,
           'observacaoOriginal': obsCompleta,
           'promptEnviado':
-              temChaveGemini
-                  ? prompt
-                  : 'Gemini sem chave; será usado fallback local.',
+          temChaveGemini
+              ? prompt
+              : 'Gemini sem chave; será usado fallback local.',
         });
 
         final parsedMap =
-            temChaveGemini
-                ? await _chamarGeminiJson(prompt, priorizarVelocidade: false)
-                : null;
+        temChaveGemini
+            ? await _chamarGeminiJson(prompt, priorizarVelocidade: false)
+            : null;
         _registrarConsultaGemini(parsedMap);
         final regraFallback = _interpretarLocalLocalmente(local, locais);
         final regraGemini =
-            parsedMap == null ? null : _RegraLocalIA.fromJson(parsedMap);
+        parsedMap == null ? null : _RegraLocalIA.fromJson(parsedMap);
 
         final nomesLocaisValidos = {
           for (final item in locais) _normalizar(item.nome): item.nome,
@@ -1980,10 +1986,10 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
         final observacaoCompletaLocal =
             '${local.observacaoLocal} ${local.diasLocalObservacao}';
         final permiteReutilizacaoPlanoBNoTexto =
-            _textoPermiteReutilizacaoSeNecessario(observacaoCompletaLocal);
+        _textoPermiteReutilizacaoSeNecessario(observacaoCompletaLocal);
         final reutilizacaoFoiSolicitada =
             !permiteReutilizacaoPlanoBNoTexto &&
-            _textoIndicaReutilizacaoExplicita(observacaoCompletaLocal);
+                _textoIndicaReutilizacaoExplicita(observacaoCompletaLocal);
         final textoObservacaoLocalNormalizado = _normalizar(
           observacaoCompletaLocal,
         );
@@ -1996,80 +2002,80 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
           ...regraFallback.locaisOrigemProibidos,
         };
         final exclusaoGravacaoEntrevistaExplicita =
-            _observacaoExcluiGravacaoEntrevista(observacaoCompletaLocal);
+        _observacaoExcluiGravacaoEntrevista(observacaoCompletaLocal);
         final locaisOrigemProibidosInterpretados =
-            exclusaoGravacaoEntrevistaExplicita
-                ? candidatosLocaisOrigemProibidos
-                    .map((nome) => nomesLocaisValidos[_normalizar(nome)])
-                    .whereType<String>()
-                    .where(
-                      (nome) => _normalizar(nome) != _normalizar(local.nome),
-                    )
-                    .where((nome) {
-                      final nomeNorm = _normalizar(nome);
-                      return nomeNorm.contains('entrevista') &&
-                          (nomeNorm.contains('gravacao') ||
-                              nomeNorm.contains('gravar'));
-                    })
-                    .toSet()
-                : <String>{};
+        exclusaoGravacaoEntrevistaExplicita
+            ? candidatosLocaisOrigemProibidos
+            .map((nome) => nomesLocaisValidos[_normalizar(nome)])
+            .whereType<String>()
+            .where(
+              (nome) => _normalizar(nome) != _normalizar(local.nome),
+        )
+            .where((nome) {
+          final nomeNorm = _normalizar(nome);
+          return nomeNorm.contains('entrevista') &&
+              (nomeNorm.contains('gravacao') ||
+                  nomeNorm.contains('gravar'));
+        })
+            .toSet()
+            : <String>{};
         final locaisOrigemInterpretados =
-            reutilizacaoFoiSolicitada
-                ? candidatosLocaisOrigem
-                    .map((nome) => nomesLocaisValidos[_normalizar(nome)])
-                    .whereType<String>()
-                    .where((nome) {
-                      if (_normalizar(nome) == _normalizar(local.nome)) {
-                        return false;
-                      }
-                      if (locaisOrigemProibidosInterpretados.any(
-                        (proibido) =>
-                            _normalizar(proibido) == _normalizar(nome),
-                      )) {
-                        return false;
-                      }
-                      final origem = locais.firstWhere(
-                        (item) => _normalizar(item.nome) == _normalizar(nome),
-                      );
-                      return _textoMencionaLocal(
-                            textoObservacaoLocalNormalizado,
-                            nome,
-                          ) ||
-                          _textoMencionaLocal(
-                            textoObservacaoLocalNormalizado,
-                            origem.observacaoLocal,
-                          ) ||
-                          (nome.toLowerCase().contains('adtl') &&
-                              nome.toLowerCase().contains('kids') &&
-                              textoObservacaoLocalNormalizado.contains(
-                                'adtl',
-                              ) &&
-                              textoObservacaoLocalNormalizado.contains(
-                                'kids',
-                              )) ||
-                          (nome.toLowerCase().contains('culto') &&
-                              !nome.toLowerCase().contains('entrevista') &&
-                              textoObservacaoLocalNormalizado.contains(
-                                'gravacao',
-                              ) &&
-                              textoObservacaoLocalNormalizado.contains(
-                                'culto',
-                              )) ||
-                          (nome.toLowerCase().contains('reserva') &&
-                              textoObservacaoLocalNormalizado.contains(
-                                'reserva',
-                              ));
-                    })
-                    .toList()
-                : <String>[];
+        reutilizacaoFoiSolicitada
+            ? candidatosLocaisOrigem
+            .map((nome) => nomesLocaisValidos[_normalizar(nome)])
+            .whereType<String>()
+            .where((nome) {
+          if (_normalizar(nome) == _normalizar(local.nome)) {
+            return false;
+          }
+          if (locaisOrigemProibidosInterpretados.any(
+                (proibido) =>
+            _normalizar(proibido) == _normalizar(nome),
+          )) {
+            return false;
+          }
+          final origem = locais.firstWhere(
+                (item) => _normalizar(item.nome) == _normalizar(nome),
+          );
+          return _textoMencionaLocal(
+            textoObservacaoLocalNormalizado,
+            nome,
+          ) ||
+              _textoMencionaLocal(
+                textoObservacaoLocalNormalizado,
+                origem.observacaoLocal,
+              ) ||
+              (nome.toLowerCase().contains('adtl') &&
+                  nome.toLowerCase().contains('kids') &&
+                  textoObservacaoLocalNormalizado.contains(
+                    'adtl',
+                  ) &&
+                  textoObservacaoLocalNormalizado.contains(
+                    'kids',
+                  )) ||
+              (nome.toLowerCase().contains('culto') &&
+                  !nome.toLowerCase().contains('entrevista') &&
+                  textoObservacaoLocalNormalizado.contains(
+                    'gravacao',
+                  ) &&
+                  textoObservacaoLocalNormalizado.contains(
+                    'culto',
+                  )) ||
+              (nome.toLowerCase().contains('reserva') &&
+                  textoObservacaoLocalNormalizado.contains(
+                    'reserva',
+                  ));
+        })
+            .toList()
+            : <String>[];
 
         // Quando o parser local reconhece a condição com segurança, ele é a
         // fonte prioritária. Assim, uma lista extra inventada pela IA não
         // muda a regra que foi encontrada diretamente no texto.
         final locaisCondicaoVagasBrutos =
-            regraFallback.locaisCondicaoVagas.isNotEmpty
-                ? regraFallback.locaisCondicaoVagas
-                : (regraGemini?.locaisCondicaoVagas ?? const <String>[]);
+        regraFallback.locaisCondicaoVagas.isNotEmpty
+            ? regraFallback.locaisCondicaoVagas
+            : (regraGemini?.locaisCondicaoVagas ?? const <String>[]);
         final locaisCondicaoVagasInterpretados = <String>{};
         for (final nomeBruto in locaisCondicaoVagasBrutos) {
           final nomeNormalizado = _normalizar(nomeBruto);
@@ -2084,16 +2090,16 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
           // Gemini pode retornar a raiz da função (ex.: "recepcao"), mas
           // o cadastro pode ter locais numerados (ex.: "recepcao_01").
           final correspondentes =
-              locais
-                  .where(
-                    (item) =>
-                        _localCorrespondeCondicaoVagas(nomeBruto, item.nome),
-                  )
-                  .where(
-                    (item) => _normalizar(item.nome) != _normalizar(local.nome),
-                  )
-                  .map((item) => item.nome)
-                  .toList();
+          locais
+              .where(
+                (item) =>
+                _localCorrespondeCondicaoVagas(nomeBruto, item.nome),
+          )
+              .where(
+                (item) => _normalizar(item.nome) != _normalizar(local.nome),
+          )
+              .map((item) => item.nome)
+              .toList();
           if (correspondentes.isNotEmpty) {
             locaisCondicaoVagasInterpretados.addAll(correspondentes);
           } else if (nomeNormalizado.length >= 4) {
@@ -2104,58 +2110,58 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
         }
         final vagasCondicionaisAtendida =
             regraFallback.vagasQuandoCondicaoAtendida ??
-            regraGemini?.vagasQuandoCondicaoAtendida;
+                regraGemini?.vagasQuandoCondicaoAtendida;
         final vagasCondicionaisNaoAtendida =
             regraFallback.vagasQuandoCondicaoNaoAtendida ??
-            regraGemini?.vagasQuandoCondicaoNaoAtendida;
+                regraGemini?.vagasQuandoCondicaoNaoAtendida;
         final possuiRegraVagasCondicionais =
             locaisCondicaoVagasInterpretados.isNotEmpty &&
-            vagasCondicionaisAtendida != null &&
-            vagasCondicionaisNaoAtendida != null;
+                vagasCondicionaisAtendida != null &&
+                vagasCondicionaisNaoAtendida != null;
 
         final diasPermitidosInterpretados =
-            <String>{
-              if (regraGemini != null) ...regraGemini.diasPermitidos,
-              ...regraFallback.diasPermitidos,
-            }.toList();
+        <String>{
+          if (regraGemini != null) ...regraGemini.diasPermitidos,
+          ...regraFallback.diasPermitidos,
+        }.toList();
         final diasPermitidosNormalizados =
-            diasPermitidosInterpretados.map(_normalizar).toSet();
+        diasPermitidosInterpretados.map(_normalizar).toSet();
         // Se o Gemini devolver o mesmo dia em permitido e proibido, a
         // indicação explícita de funcionamento exclusivo prevalece.
         final diasProibidosInterpretados =
-            <String>{
-                  if (regraGemini != null) ...regraGemini.diasProibidos,
-                  ...regraFallback.diasProibidos,
-                }
-                .where(
-                  (dia) =>
-                      !diasPermitidosNormalizados.contains(_normalizar(dia)),
-                )
-                .toList();
+        <String>{
+          if (regraGemini != null) ...regraGemini.diasProibidos,
+          ...regraFallback.diasProibidos,
+        }
+            .where(
+              (dia) =>
+          !diasPermitidosNormalizados.contains(_normalizar(dia)),
+        )
+            .toList();
 
         final regraConvertida = _RegraLocalIA(
           // Uma regra condicional sempre prevalece sobre a quantidade fixa
           // que o Gemini eventualmente tenha inferido incorretamente.
           vagas:
-              possuiRegraVagasCondicionais
-                  ? null
-                  : regraGemini?.vagas ?? regraFallback.vagas,
+          possuiRegraVagasCondicionais
+              ? null
+              : regraGemini?.vagas ?? regraFallback.vagas,
           diasPermitidos: diasPermitidosInterpretados,
           diasProibidos: diasProibidosInterpretados,
           turnosProibidos:
-              <String>{
-                if (regraGemini != null) ...regraGemini.turnosProibidos,
-                ...regraFallback.turnosProibidos,
-              }.toList(),
+          <String>{
+            if (regraGemini != null) ...regraGemini.turnosProibidos,
+            ...regraFallback.turnosProibidos,
+          }.toList(),
           termosExigidosPerfil:
-              regraGemini != null && regraGemini.termosExigidosPerfil.isNotEmpty
-                  ? regraGemini.termosExigidosPerfil
-                  : regraFallback.termosExigidosPerfil,
+          regraGemini != null && regraGemini.termosExigidosPerfil.isNotEmpty
+              ? regraGemini.termosExigidosPerfil
+              : regraFallback.termosExigidosPerfil,
           termosProibidosPerfil:
-              regraGemini != null &&
-                      regraGemini.termosProibidosPerfil.isNotEmpty
-                  ? regraGemini.termosProibidosPerfil
-                  : regraFallback.termosProibidosPerfil,
+          regraGemini != null &&
+              regraGemini.termosProibidosPerfil.isNotEmpty
+              ? regraGemini.termosProibidosPerfil
+              : regraFallback.termosProibidosPerfil,
           locaisOrigemPermitidos: locaisOrigemInterpretados,
           locaisOrigemProibidos: locaisOrigemProibidosInterpretados.toList(),
           locaisCondicaoVagas: locaisCondicaoVagasInterpretados.toList(),
@@ -2164,7 +2170,7 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
           // A autorização precisa estar expressa no texto original; não
           // permitir que uma inferência isolada do Gemini libere duplicidade.
           permiteReutilizacaoSeNecessario:
-              permiteReutilizacaoPlanoBNoTexto ||
+          permiteReutilizacaoPlanoBNoTexto ||
               regraFallback.permiteReutilizacaoSeNecessario,
         );
 
@@ -2174,10 +2180,10 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
 
         debugPrint(
           '[ESCALA][DEPENDÊNCIA] Local=${local.nome}; '
-          'dependenciaRígida=$reutilizacaoFoiSolicitada; '
-          'permiteReutilizacaoPlanoB=${regraConvertida.permiteReutilizacaoSeNecessario}; '
-          'origensPermitidas=$locaisOrigemInterpretados; '
-          'origensProibidas=${locaisOrigemProibidosInterpretados.toList()}',
+              'dependenciaRígida=$reutilizacaoFoiSolicitada; '
+              'permiteReutilizacaoPlanoB=${regraConvertida.permiteReutilizacaoSeNecessario}; '
+              'origensPermitidas=$locaisOrigemInterpretados; '
+              'origensProibidas=${locaisOrigemProibidosInterpretados.toList()}',
         );
         _debugGemini(
           parsedMap == null
@@ -2194,11 +2200,11 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
               'locaisOrigemProibidos': regraFallback.locaisOrigemProibidos,
               'locaisCondicaoVagas': regraFallback.locaisCondicaoVagas,
               'vagasQuandoCondicaoAtendida':
-                  regraFallback.vagasQuandoCondicaoAtendida,
+              regraFallback.vagasQuandoCondicaoAtendida,
               'vagasQuandoCondicaoNaoAtendida':
-                  regraFallback.vagasQuandoCondicaoNaoAtendida,
+              regraFallback.vagasQuandoCondicaoNaoAtendida,
               'permiteReutilizacaoSeNecessario':
-                  regraFallback.permiteReutilizacaoSeNecessario,
+              regraFallback.permiteReutilizacaoSeNecessario,
             },
             'validacaoReutilizacaoExplicita': reutilizacaoFoiSolicitada,
             'regrasRealmenteAplicadasNoSorteio': {
@@ -2211,17 +2217,17 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
               'locaisOrigemPermitidos': regraConvertida.locaisOrigemPermitidos,
               'locaisOrigemProibidos': regraConvertida.locaisOrigemProibidos,
               'permiteReutilizacaoSeNecessario':
-                  regraConvertida.permiteReutilizacaoSeNecessario,
+              regraConvertida.permiteReutilizacaoSeNecessario,
               'locaisCondicaoVagas': regraConvertida.locaisCondicaoVagas,
               'vagasQuandoCondicaoAtendida':
-                  regraConvertida.vagasQuandoCondicaoAtendida,
+              regraConvertida.vagasQuandoCondicaoAtendida,
               'vagasQuandoCondicaoNaoAtendida':
-                  regraConvertida.vagasQuandoCondicaoNaoAtendida,
+              regraConvertida.vagasQuandoCondicaoNaoAtendida,
             },
             'origem':
-                parsedMap == null
-                    ? 'fallback_local'
-                    : 'gemini_com_complemento_local',
+            parsedMap == null
+                ? 'fallback_local'
+                : 'gemini_com_complemento_local',
           },
         );
       } catch (e, stackTrace) {
@@ -2240,9 +2246,9 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
             'locaisCondicaoVagas': fallback.locaisCondicaoVagas,
             'vagasQuandoCondicaoAtendida': fallback.vagasQuandoCondicaoAtendida,
             'vagasQuandoCondicaoNaoAtendida':
-                fallback.vagasQuandoCondicaoNaoAtendida,
+            fallback.vagasQuandoCondicaoNaoAtendida,
             'permiteReutilizacaoSeNecessario':
-                fallback.permiteReutilizacaoSeNecessario,
+            fallback.permiteReutilizacaoSeNecessario,
           });
         }
       }
@@ -2263,16 +2269,16 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
 
     bool temTermoExclusivo =
         textoPerfil.contains('somente') ||
-        textoPerfil.contains('apenas') ||
-        textoPerfil.contains('colocar em') ||
-        textoPerfil.contains('colocar nas') ||
-        textoPerfil.contains('colocar no') ||
-        textoPerfil.contains('trabalhar em') ||
-        textoPerfil.contains('trabalhar nas') ||
-        textoPerfil.contains('trabalhar no') ||
-        textoPerfil.contains('escala em') ||
-        textoPerfil.contains('escalado em') ||
-        RegExp(r'\bso\b').hasMatch(textoPerfil);
+            textoPerfil.contains('apenas') ||
+            textoPerfil.contains('colocar em') ||
+            textoPerfil.contains('colocar nas') ||
+            textoPerfil.contains('colocar no') ||
+            textoPerfil.contains('trabalhar em') ||
+            textoPerfil.contains('trabalhar nas') ||
+            textoPerfil.contains('trabalhar no') ||
+            textoPerfil.contains('escala em') ||
+            textoPerfil.contains('escalado em') ||
+            RegExp(r'\bso\b').hasMatch(textoPerfil);
 
     if (!temTermoExclusivo) return false;
 
@@ -2309,28 +2315,28 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
       if (regraLocal.diasPermitidos.isNotEmpty) {
         if (diaIdentificado.isEmpty) return false;
         final bateuPermitido = regraLocal.diasPermitidos.any(
-          (d) => _normalizar(d).contains(diaIdentificado),
+              (d) => _normalizar(d).contains(diaIdentificado),
         );
         if (!bateuPermitido) return false;
       }
 
       if (diaIdentificado.isNotEmpty &&
           regraLocal.diasProibidos.any(
-            (d) => _normalizar(d).contains(diaIdentificado),
+                (d) => _normalizar(d).contains(diaIdentificado),
           )) {
         return false;
       }
 
       if (regraLocal.turnosProibidos.any(
             (t) => _normalizar(t).contains('primeiro'),
-          ) &&
+      ) &&
           ehPrimeiroHorario) {
         return false;
       }
 
       if (regraLocal.turnosProibidos.any(
             (t) => _normalizar(t).contains('segundo'),
-          ) &&
+      ) &&
           ehSegundoHorario) {
         return false;
       }
@@ -2347,19 +2353,19 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
 
     final temNegacao =
         obsLocalNorm.contains('nao') ||
-        obsLocalNorm.contains('exceto') ||
-        obsLocalNorm.contains('fora') ||
-        obsLocalNorm.contains('nunca');
+            obsLocalNorm.contains('exceto') ||
+            obsLocalNorm.contains('fora') ||
+            obsLocalNorm.contains('nunca');
 
     final temExclusividade =
         obsLocalNorm.contains('somente') ||
-        obsLocalNorm.contains('apenas') ||
-        RegExp(r'\bso\b').hasMatch(obsLocalNorm);
+            obsLocalNorm.contains('apenas') ||
+            RegExp(r'\bso\b').hasMatch(obsLocalNorm);
     final negacaoRefereOutrosDias = _negacaoRefereDiasRestantes(obsLocalNorm);
     final diasPermitidos =
-        diasConfigurados.isNotEmpty
-            ? diasConfigurados
-            : (temExclusividade ? diasMencionados : <String>[]);
+    diasConfigurados.isNotEmpty
+        ? diasConfigurados
+        : (temExclusividade ? diasMencionados : <String>[]);
 
     if (diaIdentificado.isNotEmpty && diasMencionados.isNotEmpty) {
       if (temNegacao &&
@@ -2374,14 +2380,14 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
     }
 
     if ((obsLocalNorm.contains('nao primeiro') ||
-            obsLocalNorm.contains('so segundo') ||
-            obsLocalNorm.contains('apenas segundo')) &&
+        obsLocalNorm.contains('so segundo') ||
+        obsLocalNorm.contains('apenas segundo')) &&
         ehPrimeiroHorario) {
       return false;
     }
     if ((obsLocalNorm.contains('nao segundo') ||
-            obsLocalNorm.contains('so primeiro') ||
-            obsLocalNorm.contains('apenas primeiro')) &&
+        obsLocalNorm.contains('so primeiro') ||
+        obsLocalNorm.contains('apenas primeiro')) &&
         ehSegundoHorario) {
       return false;
     }
@@ -2390,9 +2396,9 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
   }
 
   bool _localPermiteVoluntario(
-    CheckBoxModeloVoluntario vol,
-    CheckBoxModeloLocalTrabalho local,
-  ) {
+      CheckBoxModeloVoluntario vol,
+      CheckBoxModeloLocalTrabalho local,
+      ) {
     final regraLocal = _regrasLocaisIA[local.nome];
     if (regraLocal == null) return true;
 
@@ -2462,16 +2468,16 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
   }
 
   CheckBoxModeloVoluntario? _localizarVoluntarioPorNomePdf(
-    String nomeEncontrado,
-  ) {
+      String nomeEncontrado,
+      ) {
     final nomeNormalizado = _normalizarTextoComparacaoPdf(nomeEncontrado);
     if (nomeNormalizado.isEmpty) return null;
 
     final correspondenciaCompleta =
-        nomeVoluntarios.where((voluntario) {
-          return _normalizarTextoComparacaoPdf(voluntario.texto) ==
-              nomeNormalizado;
-        }).toList();
+    nomeVoluntarios.where((voluntario) {
+      return _normalizarTextoComparacaoPdf(voluntario.texto) ==
+          nomeNormalizado;
+    }).toList();
     if (correspondenciaCompleta.length == 1) {
       return correspondenciaCompleta.first;
     }
@@ -2481,12 +2487,12 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
     // quando ele identifica um único voluntário cadastrado no aplicativo.
     final primeiroNome = nomeNormalizado.split(' ').first;
     final candidatosMesmoPrimeiroNome =
-        nomeVoluntarios.where((voluntario) {
-          final nomeCadastrado = _normalizarTextoComparacaoPdf(
-            voluntario.texto,
-          );
-          return nomeCadastrado.split(' ').first == primeiroNome;
-        }).toList();
+    nomeVoluntarios.where((voluntario) {
+      final nomeCadastrado = _normalizarTextoComparacaoPdf(
+        voluntario.texto,
+      );
+      return nomeCadastrado.split(' ').first == primeiroNome;
+    }).toList();
     if (candidatosMesmoPrimeiroNome.length == 1) {
       return candidatosMesmoPrimeiroNome.first;
     }
@@ -2508,8 +2514,8 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
       final quantidadeMesmoPrimeiroNome =
           nomeVoluntarios.where((outro) {
             return _normalizarTextoComparacaoPdf(
-                  outro.texto,
-                ).split(' ').first ==
+              outro.texto,
+            ).split(' ').first ==
                 primeiroNome;
           }).length;
       if (quantidadeMesmoPrimeiroNome == 1 &&
@@ -2550,11 +2556,11 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
       final inicioLinha = quebraAnterior < 0 ? 0 : quebraAnterior + 1;
       final inicioAnterior = indice > 0 ? ocorrencias[indice - 1].end : 0;
       final inicioTrecho =
-          inicioLinha > inicioAnterior ? inicioLinha : inicioAnterior;
+      inicioLinha > inicioAnterior ? inicioLinha : inicioAnterior;
       final fimTrecho =
-          indice + 1 < ocorrencias.length
-              ? ocorrencias[indice + 1].start
-              : textoPdf.length;
+      indice + 1 < ocorrencias.length
+          ? ocorrencias[indice + 1].start
+          : textoPdf.length;
       if (fimTrecho <= inicioTrecho) continue;
 
       final trecho = textoPdf.substring(inicioTrecho, fimTrecho);
@@ -2567,10 +2573,10 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
   }
 
   void _mesclarRegistrosPdfDoGemini(
-    Map<String, Set<String>> destino,
-    dynamic registros, {
-    Set<String>? datasComFuncaoSemNome,
-  }) {
+      Map<String, Set<String>> destino,
+      dynamic registros, {
+        Set<String>? datasComFuncaoSemNome,
+      }) {
     if (registros is! List) return;
     for (final item in registros) {
       if (item is! Map) continue;
@@ -2581,11 +2587,11 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
       final nomesBrutos =
           item['nomes'] ?? item['voluntarios'] ?? item['pessoas'];
       final nomes =
-          nomesBrutos is List
-              ? nomesBrutos.map((nome) => nome.toString()).toList()
-              : nomesBrutos is String
-              ? nomesBrutos.split(RegExp(r'[,;|\n]'))
-              : const <String>[];
+      nomesBrutos is List
+          ? nomesBrutos.map((nome) => nome.toString()).toList()
+          : nomesBrutos is String
+          ? nomesBrutos.split(RegExp(r'[,;|\n]'))
+          : const <String>[];
 
       final nomesValidados = <String>{};
       for (final nome in nomes) {
@@ -2597,11 +2603,11 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
       final funcoesBrutas =
           item['funcoes'] ?? item['locais'] ?? item['atividades'];
       final possuiFuncao =
-          funcoesBrutas is List
-              ? funcoesBrutas.any(
-                (funcao) => funcao.toString().trim().isNotEmpty,
-              )
-              : funcoesBrutas is String && funcoesBrutas.trim().isNotEmpty;
+      funcoesBrutas is List
+          ? funcoesBrutas.any(
+            (funcao) => funcao.toString().trim().isNotEmpty,
+      )
+          : funcoesBrutas is String && funcoesBrutas.trim().isNotEmpty;
       if (nomesValidados.isEmpty && possuiFuncao) {
         datasComFuncaoSemNome?.add(chaves['dia']!);
       }
@@ -2623,15 +2629,15 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
     if (bytesPdf.length > 20 * 1024 * 1024) {
       throw FormatException(
         'O PDF "$nomeArquivo" não tem texto selecionável e é maior que 20 MB. '
-        'Reduza o tamanho do arquivo ou gere uma versão com texto pesquisável.',
+            'Reduza o tamanho do arquivo ou gere uma versão com texto pesquisável.',
       );
     }
 
     final nomesCadastrados =
-        nomeVoluntarios.map((voluntario) => voluntario.texto).toList();
+    nomeVoluntarios.map((voluntario) => voluntario.texto).toList();
     final instrucaoAuditoria =
-        auditoriaIndependente
-            ? '''
+    auditoriaIndependente
+        ? '''
 ESTA É UMA SEGUNDA CONFERÊNCIA INDEPENDENTE. NÃO copie nem presuma que a leitura anterior estava completa.
 Reexamine visualmente TODAS as páginas e percorra cada linha da tabela, data por data.
 Confira especialmente linhas que tenham função/local preenchido, mas pareçam estar sem nome.
@@ -2639,7 +2645,7 @@ Verifique se algum nome ficou em outra coluna, quebra de linha ou célula mescla
 Inclua todos os nomes visíveis associados à data, mesmo que já tenha identificado outro nome nessa data.
 Se uma data realmente estiver sem pessoa escalada, retorne a data com nomes=[] e funcoes=[]; não invente nomes.
 '''
-            : '';
+        : '';
     final prompt = '''
 $instrucaoAuditoria
 Leia cuidadosamente todas as páginas deste PDF, que contém uma escala de pessoas.
@@ -2666,7 +2672,7 @@ Retorne exclusivamente JSON válido neste formato:
 ''';
 
     final modelosPdf =
-        auditoriaIndependente ? _modelosGeminiPrecisos : _modelosGeminiRapidos;
+    auditoriaIndependente ? _modelosGeminiPrecisos : _modelosGeminiRapidos;
     for (final modelo in modelosPdf) {
       try {
         await _atualizarEtapaCarregamento(
@@ -2679,43 +2685,43 @@ Retorne exclusivamente JSON válido neste formato:
         );
         final response = await http
             .post(
-              uri,
-              headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': _geminiApiKey.trim(),
-              },
-              body: jsonEncode({
-                'systemInstruction': {
-                  'parts': [
-                    {
-                      'text':
-                          'Você extrai dados de escalas. Seja conservador: associe cada nome somente à data e à função comprovadas visualmente no PDF. Não invente dados. Retorne apenas JSON válido.',
-                    },
-                  ],
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': _geminiApiKey.trim(),
+          },
+          body: jsonEncode({
+            'systemInstruction': {
+              'parts': [
+                {
+                  'text':
+                  'Você extrai dados de escalas. Seja conservador: associe cada nome somente à data e à função comprovadas visualmente no PDF. Não invente dados. Retorne apenas JSON válido.',
                 },
-                'contents': [
+              ],
+            },
+            'contents': [
+              {
+                'parts': [
+                  {'text': prompt},
                   {
-                    'parts': [
-                      {'text': prompt},
-                      {
-                        'inlineData': {
-                          'mimeType': 'application/pdf',
-                          'data': base64Encode(bytesPdf),
-                        },
-                      },
-                    ],
+                    'inlineData': {
+                      'mimeType': 'application/pdf',
+                      'data': base64Encode(bytesPdf),
+                    },
                   },
                 ],
-                'generationConfig': {
-                  'responseMimeType': 'application/json',
-                  'maxOutputTokens': 8192,
-                  'thinkingConfig': {'thinkingLevel': 'LOW'},
-                },
-              }),
-            )
+              },
+            ],
+            'generationConfig': {
+              'responseMimeType': 'application/json',
+              'maxOutputTokens': 8192,
+              'thinkingConfig': {'thinkingLevel': 'LOW'},
+            },
+          }),
+        )
             .timeout(
-              Duration(seconds: modelo == 'gemini-3.5-flash-lite' ? 30 : 25),
-            );
+          Duration(seconds: modelo == 'gemini-3.5-flash-lite' ? 30 : 25),
+        );
 
         if (response.statusCode != 200) {
           _debugGemini('ERRO AO LER PDF COM GEMINI', {
@@ -2724,6 +2730,22 @@ Retorne exclusivamente JSON válido neste formato:
             'statusCode': response.statusCode,
             'body': response.body,
           });
+
+          if (response.statusCode == 401 || response.statusCode == 403) {
+            _adicionarAvisoGemini(
+              'A chave do Gemini foi recusada (HTTP ${response.statusCode}). '
+                  'Confira a chave e a permissão para usar a API Generative Language. '
+                  'A leitura visual do PDF não será concluída; confira o arquivo manualmente.',
+            );
+            return {};
+          }
+
+          if (response.statusCode == 429) {
+            debugPrint(
+              '[GEMINI][PDF] HTTP 429 em $modelo. Sem repetir o mesmo modelo; '
+                  'tentando a opção alternativa, quando disponível.',
+            );
+          }
           continue;
         }
 
@@ -2741,11 +2763,11 @@ Retorne exclusivamente JSON válido neste formato:
         final raw = (parts.first as Map)['text']?.toString().trim() ?? '';
         if (raw.isEmpty) continue;
         final clean =
-            raw
-                .replaceAll(RegExp(r'^```json\s*', caseSensitive: false), '')
-                .replaceAll(RegExp(r'^```\s*'), '')
-                .replaceAll(RegExp(r'\s*```$'), '')
-                .trim();
+        raw
+            .replaceAll(RegExp(r'^```json\s*', caseSensitive: false), '')
+            .replaceAll(RegExp(r'^```\s*'), '')
+            .replaceAll(RegExp(r'\s*```$'), '')
+            .trim();
         final resultado = jsonDecode(clean);
         if (resultado is! Map) continue;
 
@@ -2802,9 +2824,9 @@ Retorne exclusivamente JSON válido neste formato:
   }
 
   void _mesclarMapasBloqueiosPdf(
-    Map<String, Set<String>> destino,
-    Map<String, Set<String>> origem,
-  ) {
+      Map<String, Set<String>> destino,
+      Map<String, Set<String>> origem,
+      ) {
     for (final entrada in origem.entries) {
       destino.putIfAbsent(entrada.key, () => <String>{}).addAll(entrada.value);
     }
@@ -2843,9 +2865,9 @@ Retorne exclusivamente JSON válido neste formato:
       final bloqueiosLocais = _extrairBloqueiosPdfLocalmente(textoExtraido);
       final datasExtraidasDoTexto = _extrairDatasPdf(textoExtraido);
       final datasSemNomeNaLeituraLocal =
-          datasExtraidasDoTexto
-              .where((data) => !(bloqueiosLocais[data]?.isNotEmpty ?? false))
-              .toSet();
+      datasExtraidasDoTexto
+          .where((data) => !(bloqueiosLocais[data]?.isNotEmpty ?? false))
+          .toSet();
       final textoNormalizado = _normalizarTextoComparacaoPdf(textoExtraido);
       final contemNomeCadastrado = nomeVoluntarios.any((voluntario) {
         return _textoPdfContemNome(textoNormalizado, voluntario.texto) ||
@@ -2868,9 +2890,9 @@ Retorne exclusivamente JSON válido neste formato:
       // no texto extraído ou se a leitura local não encontrou nenhuma associação.
       final precisaLeituraVisual =
           pdfSemTexto ||
-          !possuiDataCompleta ||
-          datasSemNomeNaLeituraLocal.isNotEmpty ||
-          bloqueiosLocais.isEmpty;
+              !possuiDataCompleta ||
+              datasSemNomeNaLeituraLocal.isNotEmpty ||
+              bloqueiosLocais.isEmpty;
       Map<String, Set<String>> bloqueiosGemini = {};
       Map<String, Set<String>> bloqueiosAuditoria = {};
       final datasFuncaoSemNomeGemini = <String>{};
@@ -2891,8 +2913,8 @@ Retorne exclusivamente JSON válido neste formato:
         // um nome que já foi validado na primeira.
         final precisaAuditoriaIndependente =
             pdfSemTexto ||
-            datasSemNomeNaLeituraLocal.isNotEmpty ||
-            bloqueiosGemini.isEmpty;
+                datasSemNomeNaLeituraLocal.isNotEmpty ||
+                bloqueiosGemini.isEmpty;
         if (precisaAuditoriaIndependente) {
           auditoriaIndependenteExecutada = true;
           await _atualizarEtapaCarregamento(
@@ -2915,7 +2937,7 @@ Retorne exclusivamente JSON válido neste formato:
       // uma linha já identificada, libere indevidamente o voluntário naquele dia.
       final historico = _historicoBloqueiosPdfPorAssinatura.putIfAbsent(
         assinatura,
-        () => <String, Set<String>>{},
+            () => <String, Set<String>>{},
       );
       final tinhaHistoricoAnterior = historico.isNotEmpty;
       final divergenciasHistorico = <String, Map<String, List<String>>>{};
@@ -2928,8 +2950,8 @@ Retorne exclusivamente JSON válido neste formato:
           };
           debugPrint(
             '[PDF][DIVERGÊNCIA] ${arquivo.name}: a nova leitura não retornou '
-            '${omitidosNestaLeitura.toList()} na data ${entrada.key}. '
-            'A associação da leitura anterior será preservada.',
+                '${omitidosNestaLeitura.toList()} na data ${entrada.key}. '
+                'A associação da leitura anterior será preservada.',
           );
         }
       }
@@ -2939,21 +2961,21 @@ Retorne exclusivamente JSON válido neste formato:
       if (bloqueiosArquivo.isEmpty &&
           (pdfSemTexto || !possuiDataCompleta || contemNomeCadastrado)) {
         final motivo =
-            pdfSemTexto
-                ? 'O PDF parece ser digitalizado como imagem e não possui texto extraível.'
-                : !possuiDataCompleta
-                ? 'Não encontrei datas completas no formato DD/MM/AAAA ou AAAA-MM-DD.'
-                : 'Encontrei nomes cadastrados, mas não consegui associá-los com segurança às datas.';
+        pdfSemTexto
+            ? 'O PDF parece ser digitalizado como imagem e não possui texto extraível.'
+            : !possuiDataCompleta
+            ? 'Não encontrei datas completas no formato DD/MM/AAAA ou AAAA-MM-DD.'
+            : 'Encontrei nomes cadastrados, mas não consegui associá-los com segurança às datas.';
         throw FormatException(
           'Não foi possível conferir "${arquivo.name}". $motivo '
-          'Para evitar conflito, a geração foi cancelada. Revise o PDF ou habilite uma chave Gemini válida para leitura visual.',
+              'Para evitar conflito, a geração foi cancelada. Revise o PDF ou habilite uma chave Gemini válida para leitura visual.',
         );
       }
 
       final datasSemAssociacaoFinal =
-          datasSemNomeNaLeituraLocal
-              .where((data) => !(bloqueiosArquivo[data]?.isNotEmpty ?? false))
-              .toSet();
+      datasSemNomeNaLeituraLocal
+          .where((data) => !(bloqueiosArquivo[data]?.isNotEmpty ?? false))
+          .toSet();
       final datasParaRevisao = <String>{
         ...datasSemAssociacaoFinal,
         ...datasFuncaoSemNomeGemini,
@@ -2961,14 +2983,14 @@ Retorne exclusivamente JSON válido neste formato:
       if (datasParaRevisao.isNotEmpty) {
         debugPrint(
           '[PDF][REVISAR] ${arquivo.name}: há funções/linhas sem nome associado nas datas '
-          '${datasParaRevisao.toList()}. Confira visualmente se estão realmente vazias; '
-          'o aplicativo não inventou nem atribuiu um voluntário por suposição.',
+              '${datasParaRevisao.toList()}. Confira visualmente se estão realmente vazias; '
+              'o aplicativo não inventou nem atribuiu um voluntário por suposição.',
         );
       }
       if (bloqueiosArquivo.isEmpty) {
         debugPrint(
           '[PDF][AVISO] ${arquivo.name}: não foram encontrados nomes dos voluntários atuais. '
-          'As datas foram reconhecidas, mas nenhum bloqueio por nome foi criado.',
+              'As datas foram reconhecidas, mas nenhum bloqueio por nome foi criado.',
         );
       }
 
@@ -2981,9 +3003,9 @@ Retorne exclusivamente JSON válido neste formato:
         'nomesPorData': bloqueiosArquivo,
         'datasSemNomeNaLeituraLocal': datasSemNomeNaLeituraLocal.toList(),
         'datasSemAssociacaoAposTodasAsLeituras':
-            datasSemAssociacaoFinal.toList(),
+        datasSemAssociacaoFinal.toList(),
         'datasComFuncaoMasSemNomeNaLeituraGemini':
-            datasFuncaoSemNomeGemini.toList(),
+        datasFuncaoSemNomeGemini.toList(),
         'nomesEncontradosNaPrimeiraLeituraGemini': bloqueiosGemini,
         'nomesAcrescentadosNaSegundaConferencia': bloqueiosAuditoria,
         'divergenciasComLeiturasAnteriores': divergenciasHistorico,
@@ -3002,8 +3024,8 @@ Retorne exclusivamente JSON válido neste formato:
         .fold<int>(0, (total, nomes) => total + nomes.length);
     debugPrint(
       '[PDF] Conferência concluída. Arquivos=${_arquivosEscalasPdf.length}; '
-      'datas com voluntários=${_voluntariosJaEscaladosEmPdfPorData.length}; '
-      'associações data/nome=$_quantidadeConflitosEncontradosNosPdfs.',
+          'datas com voluntários=${_voluntariosJaEscaladosEmPdfPorData.length}; '
+          'associações data/nome=$_quantidadeConflitosEncontradosNosPdfs.',
     );
 
     await _atualizarEtapaCarregamento(
@@ -3045,18 +3067,18 @@ Retorne exclusivamente JSON válido neste formato:
       if (!mounted || arquivosSelecionados.isEmpty) return;
 
       final arquivosNovos =
-          arquivosSelecionados.where((arquivo) {
-            final ehPdf = arquivo.name.toLowerCase().endsWith('.pdf');
-            // Evita anexar o mesmo nome mais de uma vez. Não usa PlatformFile.size,
-            // removido nas versões atuais do file_picker.
-            final jaExiste = _arquivosEscalasPdf.any((existente) {
-              if (existente.path != null && arquivo.path != null) {
-                return existente.path == arquivo.path;
-              }
-              return existente.name == arquivo.name;
-            });
-            return ehPdf && !jaExiste;
-          }).toList();
+      arquivosSelecionados.where((arquivo) {
+        final ehPdf = arquivo.name.toLowerCase().endsWith('.pdf');
+        // Evita anexar o mesmo nome mais de uma vez. Não usa PlatformFile.size,
+        // removido nas versões atuais do file_picker.
+        final jaExiste = _arquivosEscalasPdf.any((existente) {
+          if (existente.path != null && arquivo.path != null) {
+            return existente.path == arquivo.path;
+          }
+          return existente.name == arquivo.name;
+        });
+        return ehPdf && !jaExiste;
+      }).toList();
       if (arquivosNovos.isEmpty) return;
 
       setState(() {
@@ -3074,8 +3096,8 @@ Retorne exclusivamente JSON válido neste formato:
   /// deles. Assim, a pessoa já estará alocada na atividade de origem quando
   /// o sorteio do local dependente acontecer.
   List<CheckBoxModeloLocalTrabalho> _ordenarLocaisPorDependencia(
-    List<CheckBoxModeloLocalTrabalho> locais,
-  ) {
+      List<CheckBoxModeloLocalTrabalho> locais,
+      ) {
     final locaisPorNome = <String, CheckBoxModeloLocalTrabalho>{
       for (final local in locais) _normalizar(local.nome): local,
     };
@@ -3105,8 +3127,8 @@ Retorne exclusivamente JSON válido neste formato:
       if (indicePronto == -1) {
         debugPrint(
           '[ESCALA] Dependência circular entre locais detectada. '
-          'Os locais restantes serão processados na ordem cadastrada: '
-          '${pendentes.map((e) => e.nome).toList()}',
+              'Os locais restantes serão processados na ordem cadastrada: '
+              '${pendentes.map((e) => e.nome).toList()}',
         );
         ordenados.addAll(pendentes);
         break;
@@ -3119,7 +3141,7 @@ Retorne exclusivamente JSON válido neste formato:
 
     debugPrint(
       '[ESCALA] Ordem de processamento das dependências: '
-      '${ordenados.map((e) => e.nome).toList()}',
+          '${ordenados.map((e) => e.nome).toList()}',
     );
     return ordenados;
   }
@@ -3154,8 +3176,8 @@ Retorne exclusivamente JSON válido neste formato:
     if (_geminiApiKey.trim().isEmpty) {
       _adicionarAvisoGemini(
         'O Gemini não será utilizado nesta geração porque a chave GEMINI_API_KEY '
-        'não está configurada. O aplicativo fará a interpretação local das '
-        'observações quando possível.',
+            'não está configurada. O aplicativo fará a interpretação local das '
+            'observações quando possível.',
       );
       await _atualizarEtapaCarregamento(
         'Chave do Gemini não configurada. As observações serão analisadas localmente...',
@@ -3180,7 +3202,7 @@ Retorne exclusivamente JSON válido neste formato:
     _debugGemini('RESUMO FINAL DAS REGRAS APLICADAS NO SORTEIO', {
       'quantidadeVoluntariosComRegrasIA': _regrasObservacoesIA.length,
       'arquivosEscalasPdfConferidos':
-          _arquivosEscalasPdf.map((arquivo) => arquivo.name).toList(),
+      _arquivosEscalasPdf.map((arquivo) => arquivo.name).toList(),
       'bloqueiosPdfPorData': _voluntariosJaEscaladosEmPdfPorData,
       'regrasDosVoluntarios': {
         for (final item in _regrasObservacoesIA.entries)
@@ -3206,11 +3228,11 @@ Retorne exclusivamente JSON válido neste formato:
             'locaisOrigemProibidos': item.value.locaisOrigemProibidos,
             'locaisCondicaoVagas': item.value.locaisCondicaoVagas,
             'vagasQuandoCondicaoAtendida':
-                item.value.vagasQuandoCondicaoAtendida,
+            item.value.vagasQuandoCondicaoAtendida,
             'vagasQuandoCondicaoNaoAtendida':
-                item.value.vagasQuandoCondicaoNaoAtendida,
+            item.value.vagasQuandoCondicaoNaoAtendida,
             'permiteReutilizacaoSeNecessario':
-                item.value.permiteReutilizacaoSeNecessario,
+            item.value.permiteReutilizacaoSeNecessario,
           },
       },
     });
@@ -3241,9 +3263,9 @@ Retorne exclusivamente JSON válido neste formato:
       'Realizando o sorteio dos voluntários...',
     );
     for (
-      int indiceData = 0;
-      indiceData < intervaloTrabalho.length;
-      indiceData++
+    int indiceData = 0;
+    indiceData < intervaloTrabalho.length;
+    indiceData++
     ) {
       final datas = intervaloTrabalho[indiceData];
       final chavesCalendario = _extrairChavesCalendario(datas);
@@ -3251,16 +3273,16 @@ Retorne exclusivamente JSON válido neste formato:
       final diaAtual = chavesCalendario?['dia'] ?? '';
       if (chavesCalendario == null &&
           _regrasObservacoesIA.values.any(
-            (regra) => regra.maximoEscalasPorMes != null,
+                (regra) => regra.maximoEscalasPorMes != null,
           )) {
         debugPrint(
           '[ESCALA][FREQUÊNCIA][AVISO] Não foi possível extrair a data "$datas". '
-          'O limite mensal não poderá ser aplicado a esta linha.',
+              'O limite mensal não poderá ser aplicado a esta linha.',
         );
       }
       await _atualizarEtapaCarregamento(
         'Realizando sorteio: dia ${indiceData + 1} de '
-        '${intervaloTrabalho.length} — $datas...',
+            '${intervaloTrabalho.length} — $datas...',
       );
       Map<String, dynamic> linha = {};
       String horarioInicioTrabalho = "";
@@ -3312,7 +3334,7 @@ Retorne exclusivamente JSON válido neste formato:
         if (ehLocalDependente) {
           debugPrint(
             '[ESCALA] Local "$nomeLocal" exige voluntário já escalado em uma origem: $locaisOrigemPermitidos. '
-            'Origens proibidas: ${regraDependencia?.locaisOrigemProibidos ?? const <String>[]}',
+                'Origens proibidas: ${regraDependencia?.locaisOrigemProibidos ?? const <String>[]}',
           );
         }
         if (permiteReutilizacaoSeNecessario) {
@@ -3333,7 +3355,7 @@ Retorne exclusivamente JSON válido neste formato:
             mesAtual: mesAtual,
             diaAtual: diaAtual,
             datasEscaladasPorVoluntarioPorMes:
-                datasEscaladasPorVoluntarioPorMes,
+            datasEscaladasPorVoluntarioPorMes,
             permiteReutilizacaoSeNecessario: permiteReutilizacaoSeNecessario,
           );
 
@@ -3344,7 +3366,7 @@ Retorne exclusivamente JSON válido neste formato:
             if (ehLocalDependente && vaga == 0) {
               debugPrint(
                 '[ESCALA] Nenhum voluntário elegível para "$nomeLocal". '
-                'É necessário que alguém já esteja escalado em pelo menos um destes locais: $locaisOrigemPermitidos, e também cumpra as demais restrições.',
+                    'É necessário que alguém já esteja escalado em pelo menos um destes locais: $locaisOrigemPermitidos, e também cumpra as demais restrições.',
               );
             }
             break;
@@ -3370,32 +3392,32 @@ Retorne exclusivamente JSON válido neste formato:
 
           if (ehLocalDependente) {
             final origensQueJustificaram =
-                locaisOrigemPermitidos
-                    .where(
-                      (origem) => locaisJaEscaladoAntes.any(
-                        (jaEscalado) =>
-                            _normalizar(jaEscalado) == _normalizar(origem),
-                      ),
-                    )
-                    .toList();
+            locaisOrigemPermitidos
+                .where(
+                  (origem) => locaisJaEscaladoAntes.any(
+                    (jaEscalado) =>
+                _normalizar(jaEscalado) == _normalizar(origem),
+              ),
+            )
+                .toList();
             debugPrint(
               '[ESCALA] REUTILIZAÇÃO AUTORIZADA: "$escolhido" foi selecionado para "$nomeLocal". '
-              'Já estava escalado em: $origensQueJustificaram. Esta é a função adicional do dia; '
-              'não poderá receber uma segunda função adicional.',
+                  'Já estava escalado em: $origensQueJustificaram. Esta é a função adicional do dia; '
+                  'não poderá receber uma segunda função adicional.',
             );
           } else if (permiteReutilizacaoSeNecessario &&
               locaisJaEscaladoAntes.isNotEmpty) {
             debugPrint(
               '[ESCALA][RESERVA][PLANO B] "$escolhido" foi reutilizado em "$nomeLocal". '
-              'Já estava em: $locaisJaEscaladoAntes.',
+                  'Já estava em: $locaisJaEscaladoAntes.',
             );
           }
         }
 
         resultadosPorLocal[nomeLocal] =
-            selecionadosNesteLocal.isEmpty
-                ? 'Sem voluntário'
-                : selecionadosNesteLocal.join(' e ');
+        selecionadosNesteLocal.isEmpty
+            ? 'Sem voluntário'
+            : selecionadosNesteLocal.join(' e ');
       }
 
       // Mantém a ordem original dos locais na estrutura salva/exibida,
@@ -3437,24 +3459,24 @@ Retorne exclusivamente JSON válido neste formato:
 
     if (ehLocalDependente) {
       final bloqueadosPelaOrigem =
-          listaVoluntarios
-              .where((vol) {
-                final locaisJaEscalados =
-                    locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
-                return locaisOrigemProibidos.any(
-                  (proibido) => locaisJaEscalados.any(
-                    (jaEscalado) =>
-                        _normalizar(jaEscalado) == _normalizar(proibido),
-                  ),
-                );
-              })
-              .map((vol) => vol.texto)
-              .toList();
+      listaVoluntarios
+          .where((vol) {
+        final locaisJaEscalados =
+            locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
+        return locaisOrigemProibidos.any(
+              (proibido) => locaisJaEscalados.any(
+                (jaEscalado) =>
+            _normalizar(jaEscalado) == _normalizar(proibido),
+          ),
+        );
+      })
+          .map((vol) => vol.texto)
+          .toList();
       debugPrint(
         '[ESCALA][DEPENDÊNCIA] Avaliando "$nomeLocal"; '
-        'origens aceitas=$locaisOrigemPermitidos; '
-        'origens proibidas=$locaisOrigemProibidos; '
-        'voluntários bloqueados pelas origens proibidas=$bloqueadosPelaOrigem',
+            'origens aceitas=$locaisOrigemPermitidos; '
+            'origens proibidas=$locaisOrigemProibidos; '
+            'voluntários bloqueados pelas origens proibidas=$bloqueadosPelaOrigem',
       );
     }
 
@@ -3462,71 +3484,71 @@ Retorne exclusivamente JSON válido neste formato:
     // restrições mensais e exclusões de origem. Depois separa voluntários
     // livres dos que já estão em outro local, para só reutilizar no plano B.
     final candidatosValidos =
-        listaVoluntarios.where((vol) {
-          final locaisJaEscalados =
-              locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
+    listaVoluntarios.where((vol) {
+      final locaisJaEscalados =
+          locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
 
-          // Fazer a entrevista e gravar a entrevista são atividades simultâneas.
-          // A proibição é bilateral e verificada antes de qualquer outro filtro.
-          if (_conflitaComOutraFuncaoDeEntrevista(
-            localDestino: nomeLocal,
-            locaisJaEscalados: locaisJaEscalados,
-          )) {
-            debugPrint(
-              '[ESCALA][ENTREVISTA][BLOQUEIO] ${vol.texto} não pode ser selecionado para "$nomeLocal": '
+      // Fazer a entrevista e gravar a entrevista são atividades simultâneas.
+      // A proibição é bilateral e verificada antes de qualquer outro filtro.
+      if (_conflitaComOutraFuncaoDeEntrevista(
+        localDestino: nomeLocal,
+        locaisJaEscalados: locaisJaEscalados,
+      )) {
+        debugPrint(
+          '[ESCALA][ENTREVISTA][BLOQUEIO] ${vol.texto} não pode ser selecionado para "$nomeLocal": '
               'já está em uma função simultânea de entrevista ($locaisJaEscalados). '
               'É necessário escolher outra pessoa.',
-            );
-            return false;
-          }
+        );
+        return false;
+      }
 
-          final estaEmOrigemProibida = locaisOrigemProibidos.any((proibido) {
-            return locaisJaEscalados.any(
+      final estaEmOrigemProibida = locaisOrigemProibidos.any((proibido) {
+        return locaisJaEscalados.any(
               (jaEscalado) => _normalizar(jaEscalado) == _normalizar(proibido),
-            );
-          });
-          if (estaEmOrigemProibida) return false;
+        );
+      });
+      if (estaEmOrigemProibida) return false;
 
-          // Limite de acúmulo diário: uma função original + no máximo uma
-          // função adicional. A segunda função adicional fica indisponível,
-          // inclusive em locais que autorizam reaproveitamento por dependência.
-          if (locaisJaEscalados.length >= 2) {
-            debugPrint(
-              '[ESCALA][REUTILIZAÇÃO][BLOQUEIO] ${vol.texto} não será selecionado para "$nomeLocal": '
+      // Limite de acúmulo diário: uma função original + no máximo uma
+      // função adicional. A segunda função adicional fica indisponível,
+      // inclusive em locais que autorizam reaproveitamento por dependência.
+      if (locaisJaEscalados.length >= 2) {
+        debugPrint(
+          '[ESCALA][REUTILIZAÇÃO][BLOQUEIO] ${vol.texto} não será selecionado para "$nomeLocal": '
               'já possui ${locaisJaEscalados.length} funções nesta data ($locaisJaEscalados). '
               'O limite é uma função original + uma adicional.',
-            );
-            return false;
-          }
+        );
+        return false;
+      }
 
-          // A pessoa já escalada em qualquer função nos PDFs anexados não pode
-          // receber outra função nesta mesma data; em outro dia continua elegível.
-          if (_voluntarioJaEstaEmEscalaPdf(vol.texto, diaAtual)) {
-            debugPrint(
-              '[ESCALA][PDF][BLOQUEIO] ${vol.texto} já consta em uma escala anexada em $diaAtual. '
+      // A pessoa já escalada em qualquer função nos PDFs anexados não pode
+      // receber outra função nesta mesma data; em outro dia continua elegível.
+      if (_voluntarioJaEstaEmEscalaPdf(vol.texto, diaAtual)) {
+        debugPrint(
+          '[ESCALA][PDF][BLOQUEIO] ${vol.texto} já consta em uma escala anexada em $diaAtual. '
               'Será considerado somente em outra data.',
-            );
-            return false;
-          }
+        );
+        return false;
+      }
 
-          // Ninguém pode preencher duas vagas do mesmo local com o próprio nome.
-          if (locaisJaEscalados.any(
+      // Ninguém pode preencher duas vagas do mesmo local com o próprio nome.
+      if (locaisJaEscalados.any(
             (nome) => _normalizar(nome) == _normalizar(nomeLocal),
-          )) {
-            return false;
-          }
+      )) {
+        return false;
+      }
 
-          if (!_respeitaLimiteMensal(
-            voluntario: vol,
-            mes: mesAtual,
-            dia: diaAtual,
-            datasEscaladasPorMes: datasEscaladasPorVoluntarioPorMes,
-          )) {
-            return false;
-          }
+      if (!_respeitaLimiteMensal(
+        voluntario: vol,
+        mes: mesAtual,
+        dia: diaAtual,
+        datasEscaladasPorMes: datasEscaladasPorVoluntarioPorMes,
+      )) {
+        return false;
+      }
 
-          return _voluntarioPodeTrabalharNoDia(vol, diaSemanaAtual, local);
-        }).toList();
+      return _voluntarioPodeTrabalharNoDia(vol, diaSemanaAtual, local);
+    }).toList();
 
     List<CheckBoxModeloVoluntario> elegiveisHoje;
     var selecionandoPlanoBFallback = false;
@@ -3537,22 +3559,22 @@ Retorne exclusivamente JSON válido neste formato:
             final jaEscalados =
                 locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
             return locaisOrigemPermitidos.any(
-              (origem) => jaEscalados.any(
-                (jaEscalado) => _normalizar(jaEscalado) == _normalizar(origem),
+                  (origem) => jaEscalados.any(
+                    (jaEscalado) => _normalizar(jaEscalado) == _normalizar(origem),
               ),
             );
           }).toList();
     } else {
       // Regra padrão: sempre tentar primeiro alguém que ainda não foi escalado.
       final livres =
-          candidatosValidos
-              .where(
-                (vol) =>
-                    (locaisEscaladosPorVoluntario[vol.texto] ??
-                            const <String>{})
-                        .isEmpty,
-              )
-              .toList();
+      candidatosValidos
+          .where(
+            (vol) =>
+        (locaisEscaladosPorVoluntario[vol.texto] ??
+            const <String>{})
+            .isEmpty,
+      )
+          .toList();
 
       if (livres.isNotEmpty) {
         elegiveisHoje = livres;
@@ -3564,10 +3586,10 @@ Retorne exclusivamente JSON válido neste formato:
             candidatosValidos
                 .where(
                   (vol) =>
-                      (locaisEscaladosPorVoluntario[vol.texto] ??
-                              const <String>{})
-                          .isNotEmpty,
-                )
+              (locaisEscaladosPorVoluntario[vol.texto] ??
+                  const <String>{})
+                  .isNotEmpty,
+            )
                 .toList();
         if (elegiveisHoje.isNotEmpty) {
           final reservaJaUsadaNesteLocal = listaVoluntarios.any((vol) {
@@ -3575,7 +3597,7 @@ Retorne exclusivamente JSON válido neste formato:
                 locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
             return locaisDaPessoa.any(
                   (nome) => _normalizar(nome) == _normalizar(nomeLocal),
-                ) &&
+            ) &&
                 locaisDaPessoa.any(_ehLocalReserva);
           });
           elegiveisHoje.sort((a, b) {
@@ -3601,7 +3623,7 @@ Retorne exclusivamente JSON válido neste formato:
           });
           debugPrint(
             '[ESCALA][RESERVA][PLANO B] "$nomeLocal": sem voluntários livres. '
-            'Candidatos já escalados=${elegiveisHoje.map((v) => v.texto).toList()}.',
+                'Candidatos já escalados=${elegiveisHoje.map((v) => v.texto).toList()}.',
           );
         }
       } else {
@@ -3625,15 +3647,15 @@ Retorne exclusivamente JSON válido neste formato:
     // ganham prioridade no início de cada novo mês. Isso evita que a contagem
     // global do período os deixe esquecidos nos meses seguintes.
     final aindaNaoEscaladosNesteMes =
-        elegiveisHoje.where((vol) {
-          final limite = _regrasObservacoesIA[vol.texto]?.maximoEscalasPorMes;
-          if (limite == null || mesAtual.isEmpty || diaAtual.isEmpty)
-            return false;
-          final datasDoMes =
-              datasEscaladasPorVoluntarioPorMes[vol.texto]?[mesAtual] ??
+    elegiveisHoje.where((vol) {
+      final limite = _regrasObservacoesIA[vol.texto]?.maximoEscalasPorMes;
+      if (limite == null || mesAtual.isEmpty || diaAtual.isEmpty)
+        return false;
+      final datasDoMes =
+          datasEscaladasPorVoluntarioPorMes[vol.texto]?[mesAtual] ??
               const <String>{};
-          return !datasDoMes.contains(diaAtual) && datasDoMes.length < limite;
-        }).toList();
+      return !datasDoMes.contains(diaAtual) && datasDoMes.length < limite;
+    }).toList();
 
     if (aindaNaoEscaladosNesteMes.isNotEmpty) {
       aindaNaoEscaladosNesteMes.sort((a, b) {
@@ -3647,16 +3669,16 @@ Retorne exclusivamente JSON válido neste formato:
       final escolhidoMensal = aindaNaoEscaladosNesteMes.first;
       debugPrint(
         '[ESCALA][FREQUÊNCIA] Priorizando ${escolhidoMensal.texto}: '
-        'limite mensal de ${_regrasObservacoesIA[escolhidoMensal.texto]!.maximoEscalasPorMes} '
-        'data(s), ainda não escalado em $mesAtual.',
+            'limite mensal de ${_regrasObservacoesIA[escolhidoMensal.texto]!.maximoEscalasPorMes} '
+            'data(s), ainda não escalado em $mesAtual.',
       );
       return escolhidoMensal.texto;
     }
 
     List<CheckBoxModeloVoluntario> nuncaEscalados =
-        elegiveisHoje
-            .where((vol) => (contagemGeralEscalas[vol.texto] ?? 0) == 0)
-            .toList();
+    elegiveisHoje
+        .where((vol) => (contagemGeralEscalas[vol.texto] ?? 0) == 0)
+        .toList();
 
     if (nuncaEscalados.isNotEmpty) {
       nuncaEscalados.sort((a, b) {
@@ -3710,10 +3732,10 @@ Retorne exclusivamente JSON válido neste formato:
   }
 
   bool _voluntarioPodeTrabalharNoDia(
-    CheckBoxModeloVoluntario vol,
-    String diaSemanaAtual,
-    CheckBoxModeloLocalTrabalho local,
-  ) {
+      CheckBoxModeloVoluntario vol,
+      String diaSemanaAtual,
+      CheckBoxModeloLocalTrabalho local,
+      ) {
     String diasPermitidos = _normalizar(vol.diasDisponiveis);
     String obsVoluntario = _normalizar(vol.observacao);
     String categoriaVol = _normalizar(vol.categoriaVoluntario);
@@ -3741,28 +3763,28 @@ Retorne exclusivamente JSON válido neste formato:
         regraIA?.turnosProibidos.map(_normalizar).toSet() ?? <String>{};
     final somenteSegundo =
         _somenteSegundoHorario(vol.observacao) ||
-        (turnosBloqueados.contains('primeiro') &&
-            !turnosBloqueados.contains('segundo'));
+            (turnosBloqueados.contains('primeiro') &&
+                !turnosBloqueados.contains('segundo'));
     final somentePrimeiro =
         _somentePrimeiroHorario(vol.observacao) ||
-        (turnosBloqueados.contains('segundo') &&
-            !turnosBloqueados.contains('primeiro'));
+            (turnosBloqueados.contains('segundo') &&
+                !turnosBloqueados.contains('primeiro'));
 
     // A restrição só bloqueia o turno oposto em locais numerados.
     // Locais sem 01/02 (oferta, reserva etc.) são neutros e continuam elegíveis.
     if (somenteSegundo && ehPrimeiroHorario) {
       debugPrint(
         '[ESCALA][TURNO] ${vol.texto} não pode ser escalado em "${local.nome}": '
-        'observação exige somente o segundo horário; este local está '
-        'identificado como primeiro horário.',
+            'observação exige somente o segundo horário; este local está '
+            'identificado como primeiro horário.',
       );
       return false;
     }
     if (somentePrimeiro && ehSegundoHorario) {
       debugPrint(
         '[ESCALA][TURNO] ${vol.texto} não pode ser escalado em "${local.nome}": '
-        'observação exige somente o primeiro horário; este local está '
-        'identificado como segundo horário.',
+            'observação exige somente o primeiro horário; este local está '
+            'identificado como segundo horário.',
       );
       return false;
     }
@@ -3770,21 +3792,21 @@ Retorne exclusivamente JSON válido neste formato:
     if (regraIA != null) {
       if (diaIdentificado.isNotEmpty &&
           regraIA.diasProibidos.any(
-            (d) => _normalizar(d).contains(diaIdentificado),
+                (d) => _normalizar(d).contains(diaIdentificado),
           )) {
         return false;
       }
 
       if (regraIA.turnosProibidos.any(
             (t) => _normalizar(t).contains('primeiro'),
-          ) &&
+      ) &&
           ehPrimeiroHorario) {
         return false;
       }
 
       if (regraIA.turnosProibidos.any(
             (t) => _normalizar(t).contains('segundo'),
-          ) &&
+      ) &&
           ehSegundoHorario) {
         return false;
       }
@@ -3795,7 +3817,7 @@ Retorne exclusivamente JSON válido neste formato:
 
       if (regraIA.locaisExclusivos.isNotEmpty) {
         bool permitidoNaIA = regraIA.locaisExclusivos.any(
-          (l) => _normalizar(l) == localLimpo,
+              (l) => _normalizar(l) == localLimpo,
         );
         if (!permitidoNaIA) {
           return false;
@@ -3818,19 +3840,19 @@ Retorne exclusivamente JSON válido neste formato:
 
     bool restricaoNaoPrimeiro =
         textoPerfil.contains('nao primeiro') ||
-        textoPerfil.contains('nao_primeiro');
+            textoPerfil.contains('nao_primeiro');
     bool restricaoSomentePrimeiro =
         textoPerfil.contains('somente primeiro') ||
-        textoPerfil.contains('apenas primeiro') ||
-        RegExp(r'\bso primeiro\b').hasMatch(textoPerfil);
+            textoPerfil.contains('apenas primeiro') ||
+            RegExp(r'\bso primeiro\b').hasMatch(textoPerfil);
 
     bool restricaoNaoSegundo =
         textoPerfil.contains('nao segundo') ||
-        textoPerfil.contains('nao_segundo');
+            textoPerfil.contains('nao_segundo');
     bool restricaoSomenteSegundo =
         textoPerfil.contains('somente segundo') ||
-        textoPerfil.contains('apenas segundo') ||
-        RegExp(r'\bso segundo\b').hasMatch(textoPerfil);
+            textoPerfil.contains('apenas segundo') ||
+            RegExp(r'\bso segundo\b').hasMatch(textoPerfil);
 
     if (restricaoNaoPrimeiro && ehPrimeiroHorario) return false;
     if (restricaoNaoSegundo && ehSegundoHorario) return false;
@@ -3853,7 +3875,7 @@ Retorne exclusivamente JSON válido neste formato:
       bool bateuComLocalAtual = false;
 
       List<String> palavrasLocalAtual =
-          localLimpo.split(RegExp(r'\s+')).where((p) => p.length > 2).toList();
+      localLimpo.split(RegExp(r'\s+')).where((p) => p.length > 2).toList();
 
       for (String palavra in palavrasLocalAtual) {
         if (textoPerfil.contains(palavra)) {
@@ -3864,7 +3886,7 @@ Retorne exclusivamente JSON válido neste formato:
 
       if (!bateuComLocalAtual) {
         if ((localLimpo.contains('oferta') ||
-                localLimpo.contains('recolher')) &&
+            localLimpo.contains('recolher')) &&
             (textoPerfil.contains('oferta') ||
                 textoPerfil.contains('recolher'))) {
           bateuComLocalAtual = true;
@@ -3940,9 +3962,9 @@ Retorne exclusivamente JSON válido neste formato:
   }
 
   Future<void> cadastrarItens(
-    List<MapEntry<String, dynamic>> escala,
-    String idDocumentoFirebase,
-  ) async {
+      List<MapEntry<String, dynamic>> escala,
+      String idDocumentoFirebase,
+      ) async {
     final colecaoDados = FirebaseFirestore.instance
         .collection(nomeColecaoUsuariosFireBase)
         .doc(uidUsuario)
@@ -3977,8 +3999,8 @@ Retorne exclusivamente JSON válido neste formato:
   }
 
   Map<String, dynamic> criarMapComTodosOsDados(
-    List<MapEntry<String, dynamic>> escala,
-  ) {
+      List<MapEntry<String, dynamic>> escala,
+      ) {
     Map<String, dynamic> itemFinal = {};
     for (var element in escala) {
       itemFinal[element.key] = element.value;

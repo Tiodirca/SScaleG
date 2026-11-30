@@ -51,6 +51,15 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
   String nomeColecaoFireBase = Constantes.fireBaseColecaoEscalas;
   String nomeDocumentoFireBase = Constantes.fireBaseDadosCadastrados;
 
+  static const Set<String> _conectoresMinusculos = {
+    'da',
+    'de',
+    'do',
+    'das',
+    'dos',
+    'e',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -69,7 +78,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
 
     dataFormatada = "${formatarData(dataSelecionada)} ";
     horarioTroca = itensRecebidosCabecalhoLinha.values.elementAt(1);
-    if(horarioTroca.contains(Textos.widgetAjustarTrocaHorario)){
+    if (horarioTroca.contains(Textos.widgetAjustarTrocaHorario)) {
       exibirTrocaTurno = true;
     }
 
@@ -80,12 +89,52 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     carregarCampos();
   }
 
+  String _padronizarCapitalizacaoNome(String nome) {
+    final limpo = nome.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (limpo.isEmpty || limpo == '-') return limpo;
+
+    final palavras = limpo.toLowerCase().split(' ');
+    return palavras
+        .asMap()
+        .entries
+        .map((entry) {
+      final int idx = entry.key;
+      final String palavra = entry.value;
+      if (palavra.isEmpty) return palavra;
+      if (idx > 0 && _conectoresMinusculos.contains(palavra)) {
+        return palavra;
+      }
+      return palavra[0].toUpperCase() + palavra.substring(1);
+    })
+        .join(' ');
+  }
+
+  String _padronizarCampoVoluntario(String valor) {
+    final normalizado = valor.replaceAll('_', ' ').replaceAll('\n', ' e ');
+    final trimmed = normalizado.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (trimmed.isEmpty || trimmed == '-') return trimmed;
+
+    final partes = trimmed.split(
+      RegExp(r'\s*(?:/|,|&|\s+e\s+)\s*', caseSensitive: false),
+    );
+    final partesLimpa =
+    partes
+        .map((p) => p.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+
+    if (partesLimpa.isEmpty) return trimmed;
+    return partesLimpa.map(_padronizarCapitalizacaoNome).join(' e ');
+  }
+
   carregarCampos() {
     setState(() {
       itensRecebidosCabecalhoLinha.forEach((key, value) {
         if (!(key.toString().contains(Constantes.dataCulto) ||
             key.toString().contains(Constantes.horarioTrabalho))) {
-          itemDigitado[key.toString()] = value.toString();
+          itemDigitado[key.toString()] = _padronizarCampoVoluntario(
+            value.toString(),
+          );
         }
       });
     });
@@ -94,8 +143,6 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
   @override
   void dispose() {
     super.dispose();
-    //PassarPegarDados.passarItens({});
-    //PassarPegarDados.passarIdAtualizarSelecionado("");
     PassarPegarDados.passarDataComComplemento("");
   }
 
@@ -131,21 +178,18 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     );
   }
 
-  // // metodo para recuperar os horarios definidos
-  // // e gravados no share preferences
   recuperarHorarioTroca() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     String horarioSemana =
         prefs.getString(Constantes.sharePreferencesAjustarHorarioSemana) ?? '';
     String horarioFinalSemana =
         prefs.getString(Constantes.sharePreferencesAjustarHorarioFinalSemana) ??
-        '';
+            '';
     String horarioTrocaTurnoSemana =
         prefs.getString(Constantes.sharePreferencesTrocaHorarioSemana) ?? '';
     String horarioTrocaTurnoFinalSemana =
         prefs.getString(Constantes.sharePreferencesTrocaHorarioFinalSemana) ??
-        '';
-    // verificando se a data corresponde a um dia do fim de semana
+            '';
     if (dataFormatada.contains(Constantes.diaSabado.toLowerCase()) ||
         dataFormatada.contains(Constantes.diaDomingo.toLowerCase())) {
       setState(() {
@@ -202,10 +246,8 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
 
   verificarCarregamentoDadosConcluido() {
     String dados =
-        PassarPegarDados.recuperarConfirmacaoSelecaoDataComplemento();
-    //verificando se a string e vazia
+    PassarPegarDados.recuperarConfirmacaoSelecaoDataComplemento();
     if (dados.isEmpty) {
-      //definindo um timer para chamar novamente o metodo a cada 1 segundo
       Timer(const Duration(seconds: 1), () {
         verificarCarregamentoDadosConcluido();
       });
@@ -223,6 +265,12 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
   }
 
   chamarAtualizarItens() {
+    itemDigitado.forEach((key, value) {
+      if (!(key.toString().contains(Constantes.dataCulto) ||
+          key.toString().contains(Constantes.horarioTrabalho))) {
+        itemDigitado[key] = _padronizarCampoVoluntario(value.toString());
+      }
+    });
     itemDigitado[Constantes.dataCulto] = dataFormatada;
     itemDigitado[Constantes.horarioTrabalho] = horarioTroca;
     atualizarItem(widget.idTabelaSelecionada);
@@ -243,9 +291,9 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
           .doc(idItem)
           .set(criarMapCompativel(itemDigitado))
           .then((value) {
-            redirecionarTelaAnterior();
-            chamarExibirMensagemSucesso();
-          });
+        redirecionarTelaAnterior();
+        chamarExibirMensagemSucesso();
+      });
     } catch (e) {
       setState(() {
         exibirWidgetCarregamento = false;
@@ -270,11 +318,8 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     );
   }
 
-  //metodo para converter map do tipo dynamic,dynamic para o tipo String,dynamic
   criarMapCompativel(Map escala) {
     Map<String, dynamic> itemFinal = {};
-    //percorrendo a escala para pegar cada item da escala
-    // e colocar num Map para ser retornado
     escala.forEach((key, value) {
       itemFinal[key.toString()] = value.toString();
     });
@@ -301,29 +346,33 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     ),
   );
 
-  Widget botoesIcones(IconData icone, double tamanhoBotao, Color corBotao,String legenda) =>
-      SizedBox(
-        height: tamanhoBotao,
-        width: tamanhoBotao,
-        child: FloatingActionButton(
-          tooltip: legenda,
-          heroTag: icone.toString(),
-          elevation: 0,
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: corBotao),
-            borderRadius: BorderRadius.all(Radius.circular(10)),
-          ),
-          onPressed: () async {
-            if (icone == Constantes.iconeMudarHorario) {
-              exibirTimePicker();
-            } else if (icone == Constantes.iconeDataCulto) {
-              exibirDataPicker();
-            }
-          },
-          child: Icon(icone, color: PaletaCores.corAzulEscuro, size: 30),
-        ),
-      );
+  Widget botoesIcones(
+      IconData icone,
+      double tamanhoBotao,
+      Color corBotao,
+      String legenda,
+      ) => SizedBox(
+    height: tamanhoBotao,
+    width: tamanhoBotao,
+    child: FloatingActionButton(
+      tooltip: legenda,
+      heroTag: icone.toString(),
+      elevation: 0,
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: corBotao),
+        borderRadius: BorderRadius.all(Radius.circular(10)),
+      ),
+      onPressed: () async {
+        if (icone == Constantes.iconeMudarHorario) {
+          exibirTimePicker();
+        } else if (icone == Constantes.iconeDataCulto) {
+          exibirDataPicker();
+        }
+      },
+      child: Icon(icone, color: PaletaCores.corAzulEscuro, size: 30),
+    ),
+  );
 
   Widget camposFormulario(double larguraTela, String label) => Container(
     padding: const EdgeInsets.only(
@@ -349,8 +398,6 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     child: FloatingActionButton(
       heroTag: nomeBotao,
       onPressed: () async {
-        // verificando o tipo do botao
-        // para fazer acoes diferentes
         if (nomeBotao == Textos.btnAtualizar) {
           if (_formKeyFormulario.currentState!.validate()) {
             chamarAtualizarItens();
@@ -380,9 +427,9 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     TimeOfDay? novoHorario = await showTimePicker(
       context: context,
       helpText:
-          contadorTimerPicker == 1
-              ? Textos.descricaoTimePickerHorarioTroca
-              : Textos.descricaoTimePickerHorarioInicial,
+      contadorTimerPicker == 1
+          ? Textos.descricaoTimePickerHorarioTroca
+          : Textos.descricaoTimePickerHorarioInicial,
       initialTime: horarioTimePicker!,
       builder: (context, child) {
         return Theme(
@@ -431,8 +478,6 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     }
   }
 
-  // metodo para exibir data picker para
-  // o usuario selecionar uma data
   exibirDataPicker() {
     showDatePicker(
       helpText: Textos.descricaoDataPicker,
@@ -455,17 +500,11 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
       },
     ).then((date) {
       setState(() {
-        //definindo que a  variavel vai receber o
-        // valor selecionado no data picker
         if (date != null) {
           dataSelecionada = date;
         }
       });
-      //Definindo que a variavel vai receber
-      // o valor do metodo mais um pequeno espaco no final
-      // espaco esse utilizado para o complemento de data para nao ficar grudado
       dataFormatada = "${formatarData(dataSelecionada)} ";
-      //chamando metodo para recuperar o horario de trabalho
       recuperarHorarioTroca();
     });
   }
@@ -489,15 +528,12 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde);
             } else if (exibirTelaOpcaoData) {
               return WidgetOpcoesData(dataSelecionada: dataFormatada);
             } else {
               return Scaffold(
                 appBar: AppBar(
-                  //Colocando Visible negando o valor da variavel ou quando a variavel for verdadeira
-                  // para que quando o usuario clicar para mostrar o widget de opcoes data
-                  // estes campos sejam ocultados enquanto a  tela de carregamento aparece
                   title: Text(Textos.telaAtualizarItemTitulo),
                   leading: IconButton(
                     color: Colors.white,
@@ -545,7 +581,8 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
                               botoesIcones(
                                 Constantes.iconeDataCulto,
                                 40,
-                                PaletaCores.corCastanho,Textos.btnData
+                                PaletaCores.corCastanho,
+                                Textos.btnData,
                               ),
                               botoesAcoes(Textos.btnOpcaoData),
                               Column(
@@ -559,7 +596,8 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
                                   botoesIcones(
                                     Constantes.iconeMudarHorario,
                                     40,
-                                    PaletaCores.corCastanho,Textos.btnHorarioTrocaTurno
+                                    PaletaCores.corCastanho,
+                                    Textos.btnHorarioTrocaTurno,
                                   ),
                                 ],
                               ),
@@ -592,13 +630,13 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
                               height: alturaTela * 0.47,
                               child: GridView.builder(
                                 gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount:
-                                          MetodosAuxiliares.quantidadeColunasGridView(
-                                            larguraTela,
-                                          ),
-                                      mainAxisExtent: 70,
-                                    ),
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount:
+                                  MetodosAuxiliares.quantidadeColunasGridView(
+                                    larguraTela,
+                                  ),
+                                  mainAxisExtent: 70,
+                                ),
                                 itemCount: itemDigitado.length,
                                 itemBuilder: (context, index) {
                                   return camposFormulario(
