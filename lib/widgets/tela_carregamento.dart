@@ -16,6 +16,7 @@ class _TelaCarregamentoState extends State<TelaCarregamento> {
   Widget build(BuildContext context) {
     double larguraTela = MediaQuery.of(context).size.width;
     double alturaTela = MediaQuery.of(context).size.height;
+
     return Container(
       padding: const EdgeInsets.all(10),
       width: larguraTela,

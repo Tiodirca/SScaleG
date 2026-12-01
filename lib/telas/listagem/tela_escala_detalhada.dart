@@ -267,6 +267,18 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
     }
   }
 
+  bool _ehMarcadorSemVoluntario(String nome) {
+    final nomeNormalizado =
+        nome
+            .toLowerCase()
+            .replaceAll('_', ' ')
+            .replaceAll('á', 'a')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+
+    return nomeNormalizado == 'sem voluntario';
+  }
+
   List<MapEntry<String, int>> _calcularContagemVoluntarios() {
     final Map<String, int> contagemNormalizada = {};
     final Map<String, String> exibicaoNomeCurto = {};
@@ -282,6 +294,9 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
           final nomes = _separarNomesCelula(valorBruto);
 
           for (final nome in nomes) {
+            // "Sem Voluntário" é um marcador de vaga vazia, não uma pessoa.
+            if (_ehMarcadorSemVoluntario(nome)) continue;
+
             final nomeCurto = _formatarPrimeiroSegundoNome(nome);
             if (nomeCurto.isEmpty || nomeCurto == '-') continue;
 
@@ -383,7 +398,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
                     );
                   }
                 },
-                icon: const Icon(Icons.copy, size: 18),
+                icon: const Icon(Icons.copy, size: 18, color: Colors.black),
                 label: const Text('Copiar'),
               ),
             TextButton(
@@ -391,7 +406,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
               child: const Text(
                 'Fechar',
                 style: TextStyle(
-                  color: PaletaCores.corAzulEscuro,
+                  color: Colors.black,
                   fontWeight: FontWeight.bold,
                 ),
               ),
