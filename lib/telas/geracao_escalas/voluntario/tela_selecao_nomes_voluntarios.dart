@@ -122,6 +122,7 @@ class _TelaSelecaoNomesVoluntariosState
             verificarItensSelecionados();
           });
         },
+
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           child: Row(
