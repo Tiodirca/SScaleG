@@ -617,6 +617,7 @@ class _TelaDadosUsuarioState extends State<TelaDadosUsuario> {
             controleSenha.clear();
           });
         }
+
       },
       child: Icon(
         label != Constantes.excluir
