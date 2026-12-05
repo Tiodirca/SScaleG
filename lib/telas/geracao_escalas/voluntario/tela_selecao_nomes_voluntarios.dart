@@ -102,6 +102,7 @@ class _TelaSelecaoNomesVoluntariosState
     }
   }
 
+
   Widget checkBoxPersonalizado(
     CheckBoxModeloVoluntario checkBoxModel,
     double largura,
