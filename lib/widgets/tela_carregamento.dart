@@ -25,7 +25,7 @@ class _TelaCarregamentoState extends State<TelaCarregamento> {
       child: Center(
         child: SizedBox(
           width: larguraTela * 0.9,
-          height: 150,
+          height: 200,
           child: Card(
             shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.all(Radius.circular(30)),

@@ -7,6 +7,31 @@ class _TelaCarregamentoEscala extends StatelessWidget {
 
   const _TelaCarregamentoEscala({required this.etapa, this.avisoGemini = ''});
 
+  String _formatarEtapa(String texto) {
+    final limpaUnderscore = texto.replaceAll('_', ' ');
+    const separador = '—';
+    final indiceSeparador = limpaUnderscore.indexOf(separador);
+
+    if (indiceSeparador == -1) {
+      return limpaUnderscore;
+    }
+
+    final prefixo = limpaUnderscore.substring(0, indiceSeparador + separador.length);
+    final parteNome = limpaUnderscore.substring(indiceSeparador + separador.length);
+
+    final nomeFormatado = parteNome
+        .split(' ')
+        .where((palavra) => palavra.isNotEmpty)
+        .map((palavra) {
+      final inicial = palavra.substring(0, 1).toUpperCase();
+      final restante = palavra.substring(1).toLowerCase();
+      return '$inicial$restante';
+    })
+        .join(' ');
+
+    return '$prefixo $nomeFormatado';
+  }
+
   @override
   Widget build(BuildContext context) {
     double larguraTela = MediaQuery.of(context).size.width;
@@ -20,7 +45,7 @@ class _TelaCarregamentoEscala extends StatelessWidget {
       child: Center(
         child: SizedBox(
           width: larguraTela * 0.9,
-          height: 150,
+          height: 200,
           child: Card(
             shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.all(Radius.circular(30)),
@@ -30,7 +55,7 @@ class _TelaCarregamentoEscala extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    etapa.replaceAll("_", " "),
+                    _formatarEtapa(etapa),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 20,

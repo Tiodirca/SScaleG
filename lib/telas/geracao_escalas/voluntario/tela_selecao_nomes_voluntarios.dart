@@ -103,7 +103,40 @@ class _TelaSelecaoNomesVoluntariosState
     }
   }
 
-
+  Widget botaoAcaoListagem(
+      CheckBoxModeloVoluntario checkbox,
+      String nomeBtn,
+      IconData icone,
+      Color cor,
+      ) => Container(
+    margin: EdgeInsets.all(3),
+    width: Platform.isAndroid || Platform.isIOS ? 40 : 30,
+    height: Platform.isAndroid || Platform.isIOS ? 40 : 30,
+    child: FloatingActionButton(
+      tooltip: Textos.btnExcluir,
+      heroTag: "$nomeBtn ${checkbox.id}",
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: cor, width: 1),
+      ),
+      child: Icon(icone, size: Platform.isAndroid || Platform.isIOS ? 25 : 20),
+      onPressed: () {
+        if (nomeBtn == Textos.btnExcluir) {
+          alertaExclusao(context, checkbox);
+        } else {
+          var dadosUsuario = {};
+          dadosUsuario[Constantes
+              .rotaArgumentoAtualizarDadosVoluntario] =
+              checkbox;
+          Navigator.pushReplacementNamed(
+            context,
+            Constantes.rotaTelaAtualizarDadosVoluntario,
+            arguments: dadosUsuario,
+          );
+        }
+      },
+    ),
+  );
   Widget checkBoxPersonalizado(
     CheckBoxModeloVoluntario checkBoxModel,
     double largura,
@@ -130,55 +163,46 @@ class _TelaSelecaoNomesVoluntariosState
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    margin: EdgeInsets.all(3),
-                    width: Platform.isAndroid || Platform.isIOS ? 40: 30,
-                    height: Platform.isAndroid || Platform.isIOS ? 40: 30,
-                    child: FloatingActionButton(
-                      tooltip: Textos.btnExcluir,
-                      heroTag: "btnExcluir ${checkBoxModel.id}",
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: const BorderSide(color: Colors.red, width: 1),
-                      ),
-                      child:Icon(Icons.close, size: Platform.isAndroid || Platform.isIOS ? 25: 20),
-                      onPressed: () {
-                        alertaExclusao(context, checkBoxModel);
-                      },
-                    ),
-                  ),
-                  Container(
-                    margin: EdgeInsets.all(3),
-                    width: Platform.isAndroid || Platform.isIOS ? 40: 30,
-                    height: Platform.isAndroid || Platform.isIOS ? 40: 30,
-                    child: FloatingActionButton(
-                      tooltip: Textos.btnEditar,
-                      heroTag: "btnEditar ${checkBoxModel.id}",
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(
-                          color: PaletaCores.corCastanho,
-                          width: 1,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (Platform.isIOS || Platform.isAndroid) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        botaoAcaoListagem(
+                          checkBoxModel,
+                          Textos.btnExcluir,
+                          Icons.close,
+                          Colors.red,
                         ),
-                      ),
-                      child:Icon(Icons.edit, size: Platform.isAndroid || Platform.isIOS ? 25: 20),
-                      onPressed: () {
-                        var dadosUsuario = {};
-                        dadosUsuario[Constantes
-                                .rotaArgumentoAtualizarDadosVoluntario] =
-                            checkBoxModel;
-                        Navigator.pushReplacementNamed(
-                          context,
-                          Constantes.rotaTelaAtualizarDadosVoluntario,
-                          arguments: dadosUsuario,
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                        botaoAcaoListagem(
+                          checkBoxModel,
+                          Textos.btnEditar,
+                          Icons.edit,
+                          PaletaCores.corCastanho,
+                        ),
+                      ],
+                    );
+                  } else {
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        botaoAcaoListagem(
+                          checkBoxModel,
+                          Textos.btnExcluir,
+                          Icons.close,
+                          Colors.red,
+                        ),
+                        botaoAcaoListagem(
+                          checkBoxModel,
+                          Textos.btnEditar,
+                          Icons.edit,
+                          PaletaCores.corCastanho,
+                        ),
+                      ],
+                    );
+                  }
+                },
               ),
               Expanded(
                 child: Column(

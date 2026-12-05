@@ -55,6 +55,76 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     return ordenados;
   }
 
+  /// Alterna a ordem dos locais independentes a cada data da escala.
+  ///
+  /// O sorteio era sempre executado na ordem cadastrada (por exemplo,
+  /// entrada_01, entrada_02, pulpito_01, pulpito_02). Como a seleção é
+  /// sequencial, voluntários com disponibilidade restrita acabavam consumidos
+  /// sempre nas primeiras colunas. A rotação muda a prioridade de cada data,
+  /// mas mantém os locais dependentes depois das respectivas origens.
+  List<CheckBoxModeloLocalTrabalho> _ordenarLocaisParaData(
+      List<CheckBoxModeloLocalTrabalho> locais,
+      int indiceData,
+      ) {
+    final independentes = <CheckBoxModeloLocalTrabalho>[];
+    final reservas = <CheckBoxModeloLocalTrabalho>[];
+    final dependentes = <CheckBoxModeloLocalTrabalho>[];
+
+    for (final local in locais) {
+      final regra = _regrasLocaisIA[local.nome];
+      final nomeNormalizado = _normalizar(local.nome);
+      final possuiOrigemObrigatoria =
+          regra?.locaisOrigemPermitidos.isNotEmpty ?? false;
+      final possuiPlanoBComReserva =
+          regra?.permiteReutilizacaoSeNecessario == true;
+      final ehLocalDeOferta = nomeNormalizado.contains('oferta') ||
+          nomeNormalizado.contains('recolher');
+
+      // Oferta e locais com dependência/plano B ficam no final. Isso evita
+      // que a rotação retire candidatos dos locais principais antes da hora.
+      if (possuiOrigemObrigatoria ||
+          possuiPlanoBComReserva ||
+          ehLocalDeOferta) {
+        dependentes.add(local);
+      } else if (_ehLocalReserva(local.nome)) {
+        reservas.add(local);
+      } else {
+        independentes.add(local);
+      }
+    }
+
+    if (independentes.length > 1) {
+      // Os locais principais alternam a ordem. Reserva continua depois deles
+      // e antes dos locais que podem reutilizar alguém da reserva.
+      final deslocamento = indiceData % independentes.length;
+      final rotacionados = <CheckBoxModeloLocalTrabalho>[
+        ...independentes.skip(deslocamento),
+        ...independentes.take(deslocamento),
+      ];
+
+      final ordemPreferencial = <CheckBoxModeloLocalTrabalho>[
+        ...rotacionados,
+        ...reservas,
+        ...dependentes,
+      ];
+      final ordemFinal = _ordenarLocaisPorDependencia(ordemPreferencial);
+
+      debugPrint(
+        '[ESCALA][DISTRIBUIÇÃO][ROTAÇÃO DE LOCAIS] '
+            'Data ${indiceData + 1}: locais independentes priorizados em '
+            '${rotacionados.map((local) => local.nome).toList()}. '
+            'Locais dependentes permanecem após suas origens.',
+      );
+      return ordemFinal;
+    }
+
+    return _ordenarLocaisPorDependencia([
+      ...independentes,
+      ...reservas,
+      ...dependentes,
+    ]);
+  }
+
   Future<void> fazerSorteio() async {
     await _atualizarEtapaCarregamento(
       'Conferindo voluntários, locais e datas...',
@@ -158,21 +228,27 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       for (var v in voluntariosEmbaralhados) v.texto: {},
     };
 
+    // Distribuição por datas (não por quantidade de funções): duas funções
+    // da mesma pessoa no mesmo dia contam como uma única data trabalhada.
+    // Isso permite equilibrar o total de dias e evitar escalas em datas
+    // consecutivas quando houver outro candidato elegível.
+    final Map<String, int> contagemDiasEscalados = {
+      for (final v in voluntariosEmbaralhados) v.texto: 0,
+    };
+    final Map<String, int> ultimaDataEscaladaPorVoluntario = {};
+
     // Datas únicas por voluntário e mês. Uma reutilização autorizada em outro
     // local na mesma data continua contando como uma única escala mensal.
     final Map<String, Map<String, Set<String>>>
     datasEscaladasPorVoluntarioPorMes = {};
 
-    // Memória temporária da última data em que cada voluntário foi escalado.
-    // Guarda todos os locais em que atuou naquela data, para evitar que um
-    // voluntário com disponibilidade restrita caia sempre na mesma função.
-    // A memória existe somente durante esta geração e é atualizada ao fim
-    // de cada data, nunca entre vagas do mesmo dia.
-    final Map<String, Set<String>> ultimosLocaisPorVoluntario = {};
+    // MEMÓRIA TEMPORÁRIA DA DISTRIBUIÇÃO: contagemPorLocal, contagemDiasEscalados
+    // e ultimaDataEscaladaPorVoluntario equilibram as escolhas durante todo
+    // o período. A preferência nunca bloqueia candidato elegível nem deixa
+    // uma vaga vazia. Os dados são descartados ao iniciar outra geração.
 
-    await _atualizarEtapaCarregamento('Organizando a ordem dos locais...');
-    final locaisEmOrdem = _ordenarLocaisPorDependencia(
-      locaisSorteioVoluntarios,
+    await _atualizarEtapaCarregamento(
+      'Preparando a distribuição alternada dos locais...',
     );
 
     await _atualizarEtapaCarregamento(
@@ -184,6 +260,12 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     indiceData++
     ) {
       final datas = intervaloTrabalho[indiceData];
+      // A ordem é recalculada por data para não consumir sempre os mesmos
+      // voluntários restritos nas primeiras colunas.
+      final locaisEmOrdem = _ordenarLocaisParaData(
+        locaisSorteioVoluntarios,
+        indiceData,
+      );
       final chavesCalendario = _extrairChavesCalendario(datas);
       final mesAtual = chavesCalendario?['mes'] ?? '';
       final diaAtual = chavesCalendario?['dia'] ?? '';
@@ -219,17 +301,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       // podem reutilizar alguém escalado em uma das origens permitidas.
       final Map<String, Set<String>> locaisEscaladosPorVoluntario = {};
       final Map<String, dynamic> resultadosPorLocal = {};
-      for (
-      int indiceLocal = 0;
-      indiceLocal < locaisEmOrdem.length;
-      indiceLocal++
-      ) {
-        final local = locaisEmOrdem[indiceLocal];
-        // Só considera como alternativa um local que ainda será processado
-        // nesta data. Assim, o voluntário não é retirado de uma vaga já
-        // preenchida anteriormente no mesmo dia.
-        final locaisRestantesNoDia =
-        locaisEmOrdem.skip(indiceLocal + 1).toList();
+      for (final local in locaisEmOrdem) {
         final nomeLocal = local.nome;
         final vagasLocal = _extrairVagasLocal(local);
         final diaIdentificado = _identificarDiaChave(diaSemanaAtual);
@@ -288,12 +360,13 @@ mixin _MotorSorteioMixin on _TelaComPdf {
             locaisEscaladosPorVoluntario: locaisEscaladosPorVoluntario,
             contagemGeralEscalas: contagemGeralEscalas,
             contagemPorLocal: contagemPorLocal,
+            contagemDiasEscalados: contagemDiasEscalados,
+            ultimaDataEscaladaPorVoluntario: ultimaDataEscaladaPorVoluntario,
+            indiceDataAtual: indiceData,
             mesAtual: mesAtual,
             diaAtual: diaAtual,
             datasEscaladasPorVoluntarioPorMes:
             datasEscaladasPorVoluntarioPorMes,
-            ultimosLocaisPorVoluntario: ultimosLocaisPorVoluntario,
-            locaisRestantesNoDia: locaisRestantesNoDia,
             permiteReutilizacaoSeNecessario: permiteReutilizacaoSeNecessario,
           );
 
@@ -327,6 +400,15 @@ mixin _MotorSorteioMixin on _TelaComPdf {
               .add(nomeLocal);
           contagemGeralEscalas[escolhido] =
               (contagemGeralEscalas[escolhido] ?? 0) + 1;
+
+          // Não penaliza uma segunda função autorizada no mesmo dia como se
+          // fosse uma nova data trabalhada.
+          if (ultimaDataEscaladaPorVoluntario[escolhido] != indiceData) {
+            contagemDiasEscalados[escolhido] =
+                (contagemDiasEscalados[escolhido] ?? 0) + 1;
+            ultimaDataEscaladaPorVoluntario[escolhido] = indiceData;
+          }
+
           contagemPorLocal[escolhido]![nomeLocal] =
               (contagemPorLocal[escolhido]![nomeLocal] ?? 0) + 1;
           if (mesAtual.isNotEmpty && diaAtual.isNotEmpty) {
@@ -391,19 +473,6 @@ mixin _MotorSorteioMixin on _TelaComPdf {
         linha[local.nome] = resultadosPorLocal[local.nome] ?? 'Sem voluntário';
       }
 
-      // Atualiza a memória somente depois de terminar todas as funções
-      // desta data. Na próxima data elegível, o mesmo voluntário será
-      // direcionado preferencialmente a outro local. Depois de atuar nesse
-      // novo local, a referência anterior é substituída; assim, a repetição
-      // volta a ser permitida na ocorrência seguinte.
-      for (final entry in locaisEscaladosPorVoluntario.entries) {
-        final chaveVoluntario = _normalizar(entry.key);
-        if (chaveVoluntario.isNotEmpty && entry.value.isNotEmpty) {
-          ultimosLocaisPorVoluntario[chaveVoluntario] =
-          Set<String>.from(entry.value);
-        }
-      }
-
       escalaSorteada.add(linha);
     }
 
@@ -413,103 +482,65 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     await chamarCadastroItens();
   }
 
-  /// Verifica se o voluntário restrito pode ser aproveitado em outro local
-  /// ainda não processado nesta mesma data, respeitando disponibilidade,
-  /// observações, dependências, PDF, limite mensal e conflitos de entrevista.
-  bool _possuiOutroLocalElegivelNoDia({
-    required CheckBoxModeloVoluntario voluntario,
-    required List<CheckBoxModeloLocalTrabalho> locaisRestantesNoDia,
-    required String diaSemanaAtual,
-    required String mesAtual,
-    required String diaAtual,
-    required Map<String, Set<String>> locaisEscaladosPorVoluntario,
-    required Map<String, Map<String, Set<String>>>
-    datasEscaladasPorVoluntarioPorMes,
+  /// Compara candidatos aplicando uma distribuição global mais homogênea.
+  ///
+  /// Ordem de prioridade (depois dos filtros obrigatórios):
+  /// 1. Evitar intervalo curto de até uma data intermediária sem escala,
+  ///    quando houver outro candidato elegível (preferência, nunca bloqueio).
+  /// 2. Preferir quem menos atuou neste local ao longo de toda a geração.
+  /// 3. Preferir quem trabalhou em menos datas distintas no período.
+  /// 4. Desempatar pela menor quantidade total de funções.
+  int _compararPrioridadeDistribuicao({
+    required CheckBoxModeloVoluntario a,
+    required CheckBoxModeloVoluntario b,
+    required String nomeLocal,
+    required int indiceDataAtual,
+    required Map<String, int> ultimaDataEscaladaPorVoluntario,
+    required Map<String, int> contagemDiasEscalados,
+    required Map<String, int> contagemGeralEscalas,
+    required Map<String, Map<String, int>> contagemPorLocal,
   }) {
-    final locaisJaEscalados =
-        locaisEscaladosPorVoluntario[voluntario.texto] ?? const <String>{};
+    final ultimaDataA = ultimaDataEscaladaPorVoluntario[a.texto];
+    final ultimaDataB = ultimaDataEscaladaPorVoluntario[b.texto];
 
-    if (locaisJaEscalados.length >= 2) return false;
+    // Evita intervalo curto de até uma data intermediária sem escala.
+    // Exemplo: 06/12 -> 09/12 (não escalado) -> 11/12. Nesse caso, a
+    // distância na sequência de datas é 2, e outro candidato com descanso
+    // maior deve ter preferência. Nunca é um bloqueio absoluto.
+    final distanciaA = ultimaDataA == null
+        ? 9999
+        : indiceDataAtual - ultimaDataA;
+    final distanciaB = ultimaDataB == null
+        ? 9999
+        : indiceDataAtual - ultimaDataB;
+    final aEmIntervaloCurto = ultimaDataA != null && distanciaA <= 2;
+    final bEmIntervaloCurto = ultimaDataB != null && distanciaB <= 2;
 
-    final diaIdentificado = _identificarDiaChave(diaSemanaAtual);
-
-    for (final outroLocal in locaisRestantesNoDia) {
-      final nomeOutroLocalNormalizado = _normalizar(outroLocal.nome);
-
-      if (locaisJaEscalados.any(
-            (nome) => _normalizar(nome) == nomeOutroLocalNormalizado,
-      )) {
-        continue;
-      }
-
-      if (_extrairVagasLocal(outroLocal) <= 0) continue;
-
-      final abertoNoDia = _localPermiteDiaETurno(
-        local: outroLocal,
-        diaIdentificado: diaIdentificado,
-        ehPrimeiroHorario: _localEhPrimeiroHorario(outroLocal.nome),
-        ehSegundoHorario: _localEhSegundoHorario(outroLocal.nome),
-      );
-      if (!abertoNoDia) continue;
-
-      if (!_voluntarioPodeTrabalharNoDia(
-        voluntario,
-        diaSemanaAtual,
-        outroLocal,
-      )) {
-        continue;
-      }
-
-      if (_voluntarioJaEstaEmEscalaPdf(voluntario.texto, diaAtual)) {
-        continue;
-      }
-
-      if (!_respeitaLimiteMensal(
-        voluntario: voluntario,
-        mes: mesAtual,
-        dia: diaAtual,
-        datasEscaladasPorMes: datasEscaladasPorVoluntarioPorMes,
-      )) {
-        continue;
-      }
-
-      final regraOutroLocal = _regrasLocaisIA[outroLocal.nome];
-      final origensProibidas =
-          regraOutroLocal?.locaisOrigemProibidos ?? const <String>[];
-      final temOrigemProibida = origensProibidas.any(
-            (proibido) => locaisJaEscalados.any(
-              (jaEscalado) => _normalizar(jaEscalado) == _normalizar(proibido),
-        ),
-      );
-      if (temOrigemProibida) continue;
-
-      if (_conflitaComOutraFuncaoDeEntrevista(
-        localDestino: outroLocal.nome,
-        locaisJaEscalados: locaisJaEscalados,
-      )) {
-        continue;
-      }
-
-      final origensPermitidas =
-          regraOutroLocal?.locaisOrigemPermitidos ?? const <String>[];
-      final ehFazerEntrevista =
-          _tipoFuncaoEntrevista(outroLocal.nome) == 'fazer_entrevista';
-
-      // Dependências rígidas continuam sendo respeitadas. A entrevista é
-      // exceção: suas origens são preferência, e não exigência.
-      if (!ehFazerEntrevista && origensPermitidas.isNotEmpty) {
-        final possuiOrigem = origensPermitidas.any(
-              (origem) => locaisJaEscalados.any(
-                (jaEscalado) => _normalizar(jaEscalado) == _normalizar(origem),
-          ),
-        );
-        if (!possuiOrigem) continue;
-      }
-
-      return true;
+    if (aEmIntervaloCurto != bEmIntervaloCurto) {
+      return aEmIntervaloCurto ? 1 : -1;
+    }
+    if (aEmIntervaloCurto && bEmIntervaloCurto &&
+        distanciaA != distanciaB) {
+      // Entre dois candidatos com descanso curto, escolhe quem está há
+      // mais datas sem trabalhar.
+      return distanciaB.compareTo(distanciaA);
     }
 
-    return false;
+    final usosLocalA = contagemPorLocal[a.texto]?[nomeLocal] ?? 0;
+    final usosLocalB = contagemPorLocal[b.texto]?[nomeLocal] ?? 0;
+    if (usosLocalA != usosLocalB) {
+      return usosLocalA.compareTo(usosLocalB);
+    }
+
+    final diasA = contagemDiasEscalados[a.texto] ?? 0;
+    final diasB = contagemDiasEscalados[b.texto] ?? 0;
+    if (diasA != diasB) {
+      return diasA.compareTo(diasB);
+    }
+
+    final funcoesA = contagemGeralEscalas[a.texto] ?? 0;
+    final funcoesB = contagemGeralEscalas[b.texto] ?? 0;
+    return funcoesA.compareTo(funcoesB);
   }
 
   String _escolherVoluntarioEquilibrado({
@@ -519,12 +550,13 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     required Map<String, Set<String>> locaisEscaladosPorVoluntario,
     required Map<String, int> contagemGeralEscalas,
     required Map<String, Map<String, int>> contagemPorLocal,
+    required Map<String, int> contagemDiasEscalados,
+    required Map<String, int> ultimaDataEscaladaPorVoluntario,
+    required int indiceDataAtual,
     required String mesAtual,
     required String diaAtual,
     required Map<String, Map<String, Set<String>>>
     datasEscaladasPorVoluntarioPorMes,
-    required Map<String, Set<String>> ultimosLocaisPorVoluntario,
-    required List<CheckBoxModeloLocalTrabalho> locaisRestantesNoDia,
     bool permiteReutilizacaoSeNecessario = false,
   }) {
     final String nomeLocal = local.nome;
@@ -751,82 +783,9 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       }
     }
 
-    // Evita repetir o mesmo local em ocorrências consecutivas para quem
-    // possui disponibilidade limitada (por exemplo, somente aos domingos).
-    // A regra é uma preferência: só afasta o candidato desta vaga quando
-    // existe outro local compatível que ainda será sorteado nesta data.
-    if (elegiveisHoje.isNotEmpty && locaisRestantesNoDia.isNotEmpty) {
-      final tamanhoOriginal = elegiveisHoje.length;
-      final candidatosComRotacao = elegiveisHoje.where((vol) {
-        if (_isDisponivelTodosOsDias(vol)) return true;
-
-        final locaisAnteriores =
-            ultimosLocaisPorVoluntario[_normalizar(vol.texto)] ??
-                const <String>{};
-        final repetiriaLocal = locaisAnteriores.any(
-              (localAnterior) => _normalizar(localAnterior) == _normalizar(nomeLocal),
-        );
-
-        if (!repetiriaLocal) return true;
-
-        // Se ele já recebeu nesta data uma função em um local diferente dos
-        // locais da última data, a alternância já aconteceu. Não o devolve
-        // depois para o local antigo como uma segunda função no mesmo dia.
-        final locaisJaHoje =
-            locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
-        final jaAlternouNestaData = locaisJaHoje.any(
-              (localHoje) => !locaisAnteriores.any(
-                (localAnterior) =>
-            _normalizar(localAnterior) == _normalizar(localHoje),
-          ),
-        );
-        if (jaAlternouNestaData) {
-          debugPrint(
-            '[ESCALA][DISTRIBUIÇÃO][ALTERNÂNCIA] ${vol.texto} já foi '
-                'direcionado a outro local nesta data ($locaisJaHoje); não será '
-                'repetido em "$nomeLocal".',
-          );
-          return false;
-        }
-
-        final possuiAlternativa = _possuiOutroLocalElegivelNoDia(
-          voluntario: vol,
-          locaisRestantesNoDia: locaisRestantesNoDia,
-          diaSemanaAtual: diaSemanaAtual,
-          mesAtual: mesAtual,
-          diaAtual: diaAtual,
-          locaisEscaladosPorVoluntario: locaisEscaladosPorVoluntario,
-          datasEscaladasPorVoluntarioPorMes:
-          datasEscaladasPorVoluntarioPorMes,
-        );
-
-        if (possuiAlternativa) {
-          debugPrint(
-            '[ESCALA][DISTRIBUIÇÃO][ALTERNÂNCIA] ${vol.texto} não será '
-                'repetido em "$nomeLocal" nesta ocorrência, pois já atuou nesse '
-                'local na última data e possui outra opção compatível. '
-                'Locais anteriores: $locaisAnteriores.',
-          );
-          return false;
-        }
-
-        debugPrint(
-          '[ESCALA][DISTRIBUIÇÃO][REPETIÇÃO PERMITIDA] ${vol.texto} '
-              'poderá permanecer em "$nomeLocal": não há outro local elegível '
-              'disponível nesta data.',
-        );
-        return true;
-      }).toList();
-
-      elegiveisHoje = candidatosComRotacao;
-      if (elegiveisHoje.isEmpty && tamanhoOriginal > 0) {
-        debugPrint(
-          '[ESCALA][DISTRIBUIÇÃO][FALLBACK] Todos os candidatos desta vaga '
-              'foram direcionados a outros locais compatíveis. O sorteio tentará '
-              'aproveitá-los nos locais seguintes desta mesma data.',
-        );
-      }
-    }
+    // A memória histórica não remove nem adia candidatos para locais futuros.
+    // Ela é usada apenas como critério de preferência na seleção abaixo.
+    // Assim, nunca transforma uma vaga preenchível em "Sem voluntário".
 
     if (elegiveisHoje.isEmpty) {
       return "Sem voluntário";
@@ -837,6 +796,24 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     // alguém que já esteja em outro local. O limite mensal já foi validado
     // em candidatosValidos; reutilização na mesma data não cria nova data.
     if (selecionandoPlanoBFallback) {
+      elegiveisHoje.sort((a, b) {
+        final locaisA = locaisEscaladosPorVoluntario[a.texto] ?? const <String>{};
+        final locaisB = locaisEscaladosPorVoluntario[b.texto] ?? const <String>{};
+        final aReserva = locaisA.any(_ehLocalReserva);
+        final bReserva = locaisB.any(_ehLocalReserva);
+        if (aReserva && !bReserva) return -1;
+        if (!aReserva && bReserva) return 1;
+        return _compararPrioridadeDistribuicao(
+          a: a,
+          b: b,
+          nomeLocal: nomeLocal,
+          indiceDataAtual: indiceDataAtual,
+          ultimaDataEscaladaPorVoluntario: ultimaDataEscaladaPorVoluntario,
+          contagemDiasEscalados: contagemDiasEscalados,
+          contagemGeralEscalas: contagemGeralEscalas,
+          contagemPorLocal: contagemPorLocal,
+        );
+      });
       return elegiveisHoje.first.texto;
     }
 
@@ -856,14 +833,17 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     }).toList();
 
     if (aindaNaoEscaladosNesteMes.isNotEmpty) {
-      aindaNaoEscaladosNesteMes.sort((a, b) {
-        final qtdA = contagemGeralEscalas[a.texto] ?? 0;
-        final qtdB = contagemGeralEscalas[b.texto] ?? 0;
-        if (qtdA != qtdB) return qtdA.compareTo(qtdB);
-        final localA = contagemPorLocal[a.texto]?[nomeLocal] ?? 0;
-        final localB = contagemPorLocal[b.texto]?[nomeLocal] ?? 0;
-        return localA.compareTo(localB);
-      });
+      aindaNaoEscaladosNesteMes.sort((a, b) =>
+          _compararPrioridadeDistribuicao(
+            a: a,
+            b: b,
+            nomeLocal: nomeLocal,
+            indiceDataAtual: indiceDataAtual,
+            ultimaDataEscaladaPorVoluntario: ultimaDataEscaladaPorVoluntario,
+            contagemDiasEscalados: contagemDiasEscalados,
+            contagemGeralEscalas: contagemGeralEscalas,
+            contagemPorLocal: contagemPorLocal,
+          ));
       final escolhidoMensal = aindaNaoEscaladosNesteMes.first;
       debugPrint(
         '[ESCALA][FREQUÊNCIA] Priorizando ${escolhidoMensal.texto}: '
@@ -871,6 +851,64 @@ mixin _MotorSorteioMixin on _TelaComPdf {
             'data(s), ainda não escalado em $mesAtual.',
       );
       return escolhidoMensal.texto;
+    }
+
+    // Corrige o efeito de "prender" uma pessoa em um único local:
+    // antes de escolher alguém completamente novo, prioriza candidatos que
+    // já apareceram em apenas 1 ou 2 locais diferentes e ainda não trabalharam
+    // no local atual. Assim, quem ficou restrito às ofertas/entradas/púlpito
+    // recebe oportunidade real de atuar em outro local compatível.
+    final candidatosParaDiversificar = elegiveisHoje.where((vol) {
+      final historico = contagemPorLocal[vol.texto] ?? const <String, int>{};
+      final locaisDistintos = historico.values.where((qtd) => qtd > 0).length;
+      final vezesNesteLocal = historico[nomeLocal] ?? 0;
+      final ultimaData = ultimaDataEscaladaPorVoluntario[vol.texto];
+      final possuiDescansoMinimo =
+          ultimaData == null || (indiceDataAtual - ultimaData) > 2;
+      return locaisDistintos > 0 &&
+          locaisDistintos <= 2 &&
+          vezesNesteLocal == 0 &&
+          possuiDescansoMinimo;
+    }).toList();
+
+    if (candidatosParaDiversificar.isNotEmpty) {
+      candidatosParaDiversificar.sort((a, b) {
+        final historicoA =
+            contagemPorLocal[a.texto] ?? const <String, int>{};
+        final historicoB =
+            contagemPorLocal[b.texto] ?? const <String, int>{};
+        final locaisA = historicoA.values.where((qtd) => qtd > 0).length;
+        final locaisB = historicoB.values.where((qtd) => qtd > 0).length;
+        if (locaisA != locaisB) {
+          return locaisA.compareTo(locaisB);
+        }
+        return _compararPrioridadeDistribuicao(
+          a: a,
+          b: b,
+          nomeLocal: nomeLocal,
+          indiceDataAtual: indiceDataAtual,
+          ultimaDataEscaladaPorVoluntario: ultimaDataEscaladaPorVoluntario,
+          contagemDiasEscalados: contagemDiasEscalados,
+          contagemGeralEscalas: contagemGeralEscalas,
+          contagemPorLocal: contagemPorLocal,
+        );
+      });
+
+      final escolhidoParaDiversificar = candidatosParaDiversificar.first;
+      final locaisAnteriores = (contagemPorLocal[
+      escolhidoParaDiversificar.texto] ??
+          const <String, int>{})
+          .entries
+          .where((item) => item.value > 0)
+          .map((item) => item.key)
+          .toList();
+      debugPrint(
+        '[ESCALA][DISTRIBUIÇÃO][DIVERSIFICAÇÃO DE LOCAL] '
+            '${escolhidoParaDiversificar.texto} será priorizado em "$nomeLocal". '
+            'Até agora atuou somente em $locaisAnteriores; há uma oportunidade '
+            'compatível para ampliar a variedade de funções.',
+      );
+      return escolhidoParaDiversificar.texto;
     }
 
     List<CheckBoxModeloVoluntario> nuncaEscalados =
@@ -887,46 +925,71 @@ mixin _MotorSorteioMixin on _TelaComPdf {
         if (aLimiteMensal && !bLimiteMensal) return -1;
         if (!aLimiteMensal && bLimiteMensal) return 1;
 
-        bool aLocalExclusivo = _temRestricaoLocalExclusivo(a);
-        bool bLocalExclusivo = _temRestricaoLocalExclusivo(b);
+        final aLocalExclusivo = _temRestricaoLocalExclusivo(a);
+        final bLocalExclusivo = _temRestricaoLocalExclusivo(b);
         if (aLocalExclusivo && !bLocalExclusivo) return -1;
         if (!aLocalExclusivo && bLocalExclusivo) return 1;
 
-        bool aRestricaoDia = !_isDisponivelTodosOsDias(a);
-        bool bRestricaoDia = !_isDisponivelTodosOsDias(b);
+        final aRestricaoDia = !_isDisponivelTodosOsDias(a);
+        final bRestricaoDia = !_isDisponivelTodosOsDias(b);
         if (aRestricaoDia && !bRestricaoDia) return -1;
         if (!aRestricaoDia && bRestricaoDia) return 1;
 
-        return 0;
+        return _compararPrioridadeDistribuicao(
+          a: a,
+          b: b,
+          nomeLocal: nomeLocal,
+          indiceDataAtual: indiceDataAtual,
+          ultimaDataEscaladaPorVoluntario: ultimaDataEscaladaPorVoluntario,
+          contagemDiasEscalados: contagemDiasEscalados,
+          contagemGeralEscalas: contagemGeralEscalas,
+          contagemPorLocal: contagemPorLocal,
+        );
       });
       return nuncaEscalados.first.texto;
     }
 
-    elegiveisHoje.sort((a, b) {
-      int qtdGeralA = contagemGeralEscalas[a.texto] ?? 0;
-      int qtdGeralB = contagemGeralEscalas[b.texto] ?? 0;
-
-      if (qtdGeralA != qtdGeralB) {
-        return qtdGeralA.compareTo(qtdGeralB);
-      }
-
-      int qtdLocalA = contagemPorLocal[a.texto]?[nomeLocal] ?? 0;
-      int qtdLocalB = contagemPorLocal[b.texto]?[nomeLocal] ?? 0;
-      if (qtdLocalA != qtdLocalB) {
-        return qtdLocalA.compareTo(qtdLocalB);
-      }
-
-      bool aRestrito =
-          _temRestricaoLocalExclusivo(a) || !_isDisponivelTodosOsDias(a);
-      bool bRestrito =
-          _temRestricaoLocalExclusivo(b) || !_isDisponivelTodosOsDias(b);
-      if (aRestrito && !bRestrito) return -1;
-      if (!aRestrito && bRestrito) return 1;
-
-      return 0;
+    final haviaAlternativaComDescanso = elegiveisHoje.any((vol) {
+      final ultima = ultimaDataEscaladaPorVoluntario[vol.texto];
+      return ultima == null || (indiceDataAtual - ultima) > 2;
     });
 
-    return elegiveisHoje.first.texto;
+    elegiveisHoje.sort((a, b) => _compararPrioridadeDistribuicao(
+      a: a,
+      b: b,
+      nomeLocal: nomeLocal,
+      indiceDataAtual: indiceDataAtual,
+      ultimaDataEscaladaPorVoluntario: ultimaDataEscaladaPorVoluntario,
+      contagemDiasEscalados: contagemDiasEscalados,
+      contagemGeralEscalas: contagemGeralEscalas,
+      contagemPorLocal: contagemPorLocal,
+    ));
+
+    final escolhido = elegiveisHoje.first;
+    final ultimaDataEscolhido =
+    ultimaDataEscaladaPorVoluntario[escolhido.texto];
+    final distanciaEscolhido = ultimaDataEscolhido == null
+        ? null
+        : indiceDataAtual - ultimaDataEscolhido;
+    if (!haviaAlternativaComDescanso &&
+        distanciaEscolhido != null &&
+        distanciaEscolhido <= 2) {
+      debugPrint(
+        '[ESCALA][DISTRIBUIÇÃO][INTERVALO CURTO INEVITÁVEL] '
+            '${escolhido.texto} será escalado novamente em "$nomeLocal" porque '
+            'todos os candidatos elegíveis trabalharam em uma das duas datas '
+            'anteriores da escala. As restrições obrigatórias foram mantidas.',
+      );
+    }
+
+    debugPrint(
+      '[ESCALA][DISTRIBUIÇÃO][EQUILÍBRIO] ${escolhido.texto} escolhido para '
+          '"$nomeLocal": datas trabalhadas no período=${contagemDiasEscalados[escolhido.texto] ?? 0}, '
+          'vezes neste local=${contagemPorLocal[escolhido.texto]?[nomeLocal] ?? 0}, '
+          'funções no período=${contagemGeralEscalas[escolhido.texto] ?? 0}, '
+          'distância desde a última escala=${distanciaEscolhido ?? 'nunca escalado'}.',
+    );
+    return escolhido.texto;
   }
 
   bool _voluntarioPodeTrabalharNoDia(
