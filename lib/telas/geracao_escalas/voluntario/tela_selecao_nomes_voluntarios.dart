@@ -53,6 +53,7 @@ class _TelaSelecaoNomesVoluntariosState
   @override
   void initState() {
     super.initState();
+
     Map<String, int> dados = {};
     dados[Textos.telaSelecaoVoluntariosFiltrarTodos] = 0;
     listaNomeCategoriasVoluntario.addAll(dados);
