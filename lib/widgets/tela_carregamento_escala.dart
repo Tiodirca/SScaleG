@@ -30,7 +30,7 @@ class _TelaCarregamentoEscala extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    etapa,
+                    etapa.replaceAll("_", " "),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 20,

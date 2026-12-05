@@ -49,7 +49,7 @@ class _TelaLoginCadastroState extends State<TelaLoginCadastro> {
     margin: const EdgeInsets.all(10),
     width: 110,
     height: 42,
-    child: ElevatedButton(
+    child: FloatingActionButton(
       onPressed: () {
         FocusScope.of(context).unfocus();
         if (_formKeyFormulario.currentState!.validate()) {
@@ -123,7 +123,7 @@ class _TelaLoginCadastroState extends State<TelaLoginCadastro> {
         setState(() {
           exibirOcultarSenha = !exibirOcultarSenha;
           iconeExibirSenha =
-          exibirOcultarSenha ? Icons.visibility : Icons.visibility_off;
+              exibirOcultarSenha ? Icons.visibility : Icons.visibility_off;
         });
       },
       icon: Icon(iconeExibirSenha),
@@ -146,28 +146,28 @@ class _TelaLoginCadastroState extends State<TelaLoginCadastro> {
   }
 
   Widget camposFormulario(
-      String label,
-      TextEditingController controle,
-      IconData icone,
-      ) =>
-      SizedBox(
-        width: 300,
-        height: 75,
-        child: TextFormField(
-          controller: controle,
-          validator: (value) => _validarCampo(label, value),
-          keyboardType: label == Textos.labelEmail
+    String label,
+    TextEditingController controle,
+    IconData icone,
+  ) => SizedBox(
+    width: 300,
+    height: 75,
+    child: TextFormField(
+      controller: controle,
+      validator: (value) => _validarCampo(label, value),
+      keyboardType:
+          label == Textos.labelEmail
               ? TextInputType.emailAddress
               : TextInputType.text,
-          obscureText: label == Textos.labelSenha ? exibirOcultarSenha : false,
-          decoration: InputDecoration(
-            prefixIcon: Icon(icone),
-            labelText: label,
-            suffixIcon:
+      obscureText: label == Textos.labelSenha ? exibirOcultarSenha : false,
+      decoration: InputDecoration(
+        prefixIcon: Icon(icone),
+        labelText: label,
+        suffixIcon:
             label == Textos.labelSenha ? chamarExibicaoOcultarSenha() : null,
-          ),
-        ),
-      );
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -187,10 +187,13 @@ class _TelaLoginCadastroState extends State<TelaLoginCadastro> {
             return Scaffold(
               appBar: AppBar(
                 title: Text(Textos.nomeApp),
-                leading: const Image(
-                  image: AssetImage('assets/imagens/Logo.png'),
-                  width: 10,
-                  height: 10,
+                leading: Container(
+                  margin: EdgeInsets.all(5),
+                  child: Image(
+                    image: AssetImage('assets/imagens/Logo.png'),
+                    width: 10,
+                    height: 10,
+                  ),
                 ),
               ),
               body: Container(

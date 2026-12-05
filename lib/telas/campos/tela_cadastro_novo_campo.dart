@@ -28,8 +28,7 @@ class TelaCadastroCampoNovo extends StatefulWidget {
 }
 
 class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
-  List<Map> escalaQuantidadeItensCadastrados = [];
-  int index = 0;
+  List escalaQuantidadeItensCadastrados = [];
   Estilo estilo = Estilo();
   bool exibirWidgetTelaCarregamento = true;
   String nomeCampoFormatado = "";
@@ -48,60 +47,51 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
     super.initState();
     uidUsuario =
         PassarPegarDados.recuperarInformacoesUsuario().entries.first.value;
-    Timer(const Duration(seconds: 1), () {
-      realizarBuscaDadosFireBase(widget.idDocumento, "");
-
-      setState(() {
-        itensRecebidosCabecalhoLinha = PassarPegarDados.recuperarItens();
-        idItemAtualizar = PassarPegarDados.recuperarIdAtualizarSelecionado();
-      });
-    });
+    itensRecebidosCabecalhoLinha = Map.from(PassarPegarDados.recuperarItens());
+    idItemAtualizar = PassarPegarDados.recuperarIdAtualizarSelecionado();
+    realizarBuscaDadosFireBase(widget.idDocumento);
   }
 
   @override
   void dispose() {
+    nomeAdicionarCampo.dispose();
     super.dispose();
-    PassarPegarDados.passarItens({});
-    PassarPegarDados.passarIdAtualizarSelecionado("");
-    PassarPegarDados.passarDataComComplemento("");
   }
 
-  realizarBuscaDadosFireBase(String idDocumento, String tipoBusca) async {
+  Future<void> realizarBuscaDadosFireBase(String idDocumento) async {
     try {
       var db = FirebaseFirestore.instance;
-      //instanciano variavel
-      db
+      final querySnapshot = await db
           .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
           .collection(nomeColecaoFireBase)
           .doc(idDocumento)
           .collection(nomeDocumentoFireBase)
-          .get()
-          .then(
-            (querySnapshot) async {
-              //Veficando se nao e vazio
-              if (querySnapshot.docs.isNotEmpty) {
-                carregarDados(querySnapshot, tipoBusca);
-                validarTipoBusca(querySnapshot, tipoBusca);
-              } else {
-                setState(() {
-                  if (tipoBusca.contains(Constantes.tipoBuscaAdicionarRemoverCampo)) {
-                    exibirWidgetTelaCarregamento = false;
-                  }
-                  chamarExibirMensagemErro(Textos.erroBaseDadosVazia);
-                });
-              }
-            },
-            onError: (e) {
-              setState(() {
-                exibirWidgetTelaCarregamento = false;
-              });
-              chamarExibirMensagemErro(
-                "Erro ao buscar escala : ${e.toString()}",
-              );
-            },
-          );
+          .get();
+
+      if (!mounted) return;
+
+      if (querySnapshot.docs.isNotEmpty) {
+        escalaQuantidadeItensCadastrados.clear();
+        for (var documentoFirebase in querySnapshot.docs) {
+          Map idDocumentoData = {};
+          idDocumentoData[Constantes.idDocumento] = documentoFirebase.id;
+          escalaQuantidadeItensCadastrados.addAll([
+            idDocumentoData,
+            documentoFirebase.data(),
+          ]);
+        }
+        setState(() {
+          exibirWidgetTelaCarregamento = false;
+        });
+      } else {
+        setState(() {
+          exibirWidgetTelaCarregamento = false;
+        });
+        chamarExibirMensagemErro(Textos.erroBaseDadosVazia);
+      }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         exibirWidgetTelaCarregamento = false;
       });
@@ -109,104 +99,80 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
     }
   }
 
-  carregarDados(var querySnapshot, String tipoBusca) {
-    // for para percorrer todos os dados que a variavel recebeu
-    for (var documentoFirebase in querySnapshot.docs) {
-      if (!tipoBusca.contains(Constantes.tipoBuscaAdicionarRemoverCampo)) {
-        Map idDocumentoData = {};
-        idDocumentoData[Constantes.idDocumento] = documentoFirebase.id;
-        escalaQuantidadeItensCadastrados.addAll([
-          idDocumentoData,
-          documentoFirebase.data(),
-        ]);
-      }
-    }
-  }
-
-  validarTipoBusca(var querySnapshot, String tipoBusca) {
-    List<String> listaCabecalho = [];
-    if (tipoBusca.contains(Constantes.tipoBuscaAdicionarRemoverCampo)) {
-      setState(() {
-        listaCabecalho = querySnapshot.docs.first.data().keys.toList();
-        for (var element in listaCabecalho) {
-          if (!itensRecebidosCabecalhoLinha.keys.contains(element)) {
-            itensRecebidosCabecalhoLinha[element] = "";
-          }
-        }
-        //adicionando no cabecalho colunas de editar e excluir
-        itensRecebidosCabecalhoLinha[Constantes.editar] = "";
-        itensRecebidosCabecalhoLinha[Constantes.excluir] = "";
-      });
-      if (widget.tipoTelaAnterior == Constantes.tipoTelaAnteriorCadastroItem) {
-        validarRedirecionamentoTela();
-      }
-    } else {
-      setState(() {
-        exibirWidgetTelaCarregamento = false;
-      });
-    }
-  }
-
-  chamarAtualizarCampoPercorrerEscala() {
-    int tamanhoEscala = 0;
+  Future<void> chamarAtualizarCampoPercorrerEscala() async {
     setState(() {
       exibirWidgetTelaCarregamento = true;
     });
-    nomeCampoFormatado =
-        nomeAdicionarCampo.text
-            .trim()
-            .replaceAll("-", "")
-            .replaceAll(RegExp(r'[0-9]'), "")
-            .replaceAll(" ", "_")
-            .replaceAll(RegExp(r'[^\w\s]+'), "")
-            .toLowerCase();
+
+    nomeCampoFormatado = nomeAdicionarCampo.text
+        .trim()
+        .replaceAll("-", "")
+        .replaceAll(RegExp(r'[0-9]'), "")
+        .replaceAll(" ", "_")
+        .replaceAll(RegExp(r'[^\w\s]+'), "")
+        .toLowerCase();
+
+    final db = FirebaseFirestore.instance;
+    final List<Future<void>> operacoes = [];
     String idDocumentoItem = "";
+
     for (var element in escalaQuantidadeItensCadastrados) {
       if (element.keys.contains(Constantes.idDocumento)) {
         idDocumentoItem = element.values
             .toString()
             .replaceAll("(", "")
             .replaceAll(")", "");
-      }
-      if (!element.keys.contains(Constantes.idDocumento)) {
-        tamanhoEscala++;
-        atualizarCampos(
+      } else if (idDocumentoItem.isNotEmpty) {
+        final dadosAtualizados = criarMapComTodosOsDados(
           element.entries.toList(),
-          widget.idDocumento,
-          idDocumentoItem,
-          tamanhoEscala,
+        );
+        operacoes.add(
+          db
+              .collection(nomeColecaoUsuariosFireBase)
+              .doc(uidUsuario)
+              .collection(nomeColecaoFireBase)
+              .doc(widget.idDocumento)
+              .collection(nomeDocumentoFireBase)
+              .doc(idDocumentoItem)
+              .set(dadosAtualizados),
         );
       }
     }
+
+    try {
+      await Future.wait(operacoes);
+      if (!mounted) return;
+      chamarExibirMensagemSucesso();
+      validarRedirecionamentoTela(campoAdicionado: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        exibirWidgetTelaCarregamento = false;
+      });
+      chamarExibirMensagemErro("Erro ao adicionar campo : ${e.toString()}");
+    }
   }
 
-  criarMapComTodosOsDados(List<MapEntry> escala) {
+  Map<String, dynamic> criarMapComTodosOsDados(List<MapEntry> escala) {
     Map<String, dynamic> itemFinal = {};
-    //percorrendo a escala para pegar cada item da escala
-    // e colocar num Map para ser retornado
     for (var element in escala) {
       itemFinal[element.key] = element.value;
     }
-    setState(() {
-      itemFinal[nomeCampoFormatado] = "";
-    });
+    itemFinal[nomeCampoFormatado] = "";
     return itemFinal;
   }
 
-  validarCampoEChamarAtualizarCampo() {
+  void validarCampoEChamarAtualizarCampo() {
     if (validacaoFormulario.currentState!.validate()) {
-      setState(() {
-        if (idItemAtualizar.isEmpty) {
-          itensRecebidosCabecalhoLinha.clear();
-        }
-        chamarAtualizarCampoPercorrerEscala();
-      });
+      chamarAtualizarCampoPercorrerEscala();
     }
   }
 
-  redirecionarTelaCadastroItem() {
-    PassarPegarDados.passarItens(itensRecebidosCabecalhoLinha);
-    var dados = {};
+  void redirecionarTelaCadastroItem() {
+    if (!mounted) return;
+    PassarPegarDados.passarItens(Map.from(itensRecebidosCabecalhoLinha));
+    PassarPegarDados.passarIdAtualizarSelecionado("");
+    var dados = <String, dynamic>{};
     dados[Constantes.rotaArgumentoNomeEscala] = widget.nomeEscala;
     dados[Constantes.rotaArgumentoIDEscalaSelecionada] = widget.idDocumento;
     Navigator.pushReplacementNamed(
@@ -216,75 +182,39 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
     );
   }
 
-  redirecionarTelaAtualizarItem() {
-    PassarPegarDados.passarItens(itensRecebidosCabecalhoLinha);
+  void redirecionarTelaAtualizarItem() {
+    if (!mounted) return;
+    PassarPegarDados.passarItens(Map.from(itensRecebidosCabecalhoLinha));
     PassarPegarDados.passarIdAtualizarSelecionado(idItemAtualizar);
-    var dados = {};
+    var dados = <String, dynamic>{};
     dados[Constantes.rotaArgumentoNomeEscala] = widget.nomeEscala;
     dados[Constantes.rotaArgumentoIDEscalaSelecionada] = widget.idDocumento;
     Navigator.pushReplacementNamed(
-        context,
-        Constantes.rotaTelaAtualizarItem,
-        arguments: dados,
+      context,
+      Constantes.rotaTelaAtualizarItem,
+      arguments: dados,
     );
   }
 
-  validarRedirecionamentoTela() {
-    if (idItemAtualizar.isEmpty) {
-      redirecionarTelaCadastroItem();
-    } else {
+  void validarRedirecionamentoTela({bool campoAdicionado = false}) {
+    if (campoAdicionado && nomeCampoFormatado.isNotEmpty) {
+      if (!itensRecebidosCabecalhoLinha.containsKey(nomeCampoFormatado)) {
+        itensRecebidosCabecalhoLinha[nomeCampoFormatado] = "";
+      }
+    }
+
+    final bool veioDeAtualizar =
+        widget.tipoTelaAnterior == "atualizar_item" ||
+            idItemAtualizar.isNotEmpty;
+
+    if (veioDeAtualizar) {
       redirecionarTelaAtualizarItem();
+    } else {
+      redirecionarTelaCadastroItem();
     }
   }
 
-  atualizarCampos(
-    List<MapEntry> escala,
-    String idDocumentoFirebase,
-    String idItem,
-    int tamanhoEscala,
-  ) async {
-    setState(() {
-      index = 0;
-    });
-    try {
-      var db = FirebaseFirestore.instance;
-      db
-          .collection(nomeColecaoUsuariosFireBase)
-          .doc(uidUsuario)
-          .collection(nomeColecaoFireBase)
-          .doc(idDocumentoFirebase)
-          .collection(nomeDocumentoFireBase)
-          .doc(idItem)
-          .set(criarMapComTodosOsDados(escala))
-          .then(
-            (value) {
-              //definindo que a cada iteracao o index ira aumentar
-              index++;
-              //caso o index seja igual ao tamanho da escala realizar acoes
-              if (index == tamanhoEscala) {
-                index = 0;
-                realizarBuscaDadosFireBase(
-                  widget.idDocumento,
-                  Constantes.tipoBuscaAdicionarRemoverCampo,
-                );
-                chamarExibirMensagemSucesso();
-              }
-            },
-            onError: (e) {
-              chamarExibirMensagemErro(
-                "Erro ao adicionar campo : ${e.toString()}",
-              );
-            },
-          );
-    } catch (e) {
-      setState(() {
-        exibirWidgetTelaCarregamento = false;
-      });
-      chamarExibirMensagemErro("Erro adicionar campo : ${e.toString()}");
-    }
-  }
-
-  chamarExibirMensagemSucesso() {
+  void chamarExibirMensagemSucesso() {
     MetodosAuxiliares.exibirMensagens(
       Constantes.tipoNotificacaoSucesso,
       Textos.notificacaoSucesso,
@@ -292,7 +222,7 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
     );
   }
 
-  chamarExibirMensagemErro(String erro) {
+  void chamarExibirMensagemErro(String erro) {
     MetodosAuxiliares.exibirMensagens(
       Constantes.tipoNotificacaoErro,
       erro,
@@ -313,7 +243,7 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetTelaCarregamento) {
-              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde);
             } else {
               return Scaffold(
                 appBar: AppBar(
@@ -321,7 +251,7 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
                   leading: IconButton(
                     color: Colors.white,
                     onPressed: () {
-                      validarRedirecionamentoTela();
+                      validarRedirecionamentoTela(campoAdicionado: false);
                     },
                     icon: const Icon(Icons.arrow_back_ios),
                   ),
@@ -341,7 +271,7 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
                         ),
                       ),
                       Container(
-                        margin: EdgeInsets.all(10),
+                        margin: const EdgeInsets.all(10),
                         child: Text(
                           Textos.telaCadastroNovoCampoDescricao,
                           textAlign: TextAlign.center,
@@ -356,7 +286,7 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
                             controller: nomeAdicionarCampo,
                             keyboardType: TextInputType.text,
                             validator: (value) {
-                              if (value!.isEmpty) {
+                              if (value == null || value.isEmpty) {
                                 return Textos.erroCampoVazio;
                               }
                               return null;
@@ -368,7 +298,7 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
                         ),
                       ),
                       Container(
-                        margin: EdgeInsets.all(20),
+                        margin: const EdgeInsets.all(20),
                         width: 110,
                         height: 40,
                         child: FloatingActionButton(
@@ -378,7 +308,7 @@ class _TelaCadastroCampoNovoState extends State<TelaCadastroCampoNovo> {
                           },
                           child: Text(
                             Textos.btnCadastrar,
-                            style: TextStyle(color: Colors.black),
+                            style: const TextStyle(color: Colors.black),
                           ),
                         ),
                       ),

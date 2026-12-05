@@ -5,7 +5,8 @@ mixin _MotorSorteioMixin on _TelaComPdf {
   /// deles. Assim, a pessoa já estará alocada na atividade de origem quando
   /// o sorteio do local dependente acontecer.
   List<CheckBoxModeloLocalTrabalho> _ordenarLocaisPorDependencia(
-      List<CheckBoxModeloLocalTrabalho> locais,) {
+      List<CheckBoxModeloLocalTrabalho> locais,
+      ) {
     final locaisPorNome = <String, CheckBoxModeloLocalTrabalho>{
       for (final local in locais) _normalizar(local.nome): local,
     };
@@ -81,9 +82,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     // Se algum PDF não puder ser conferido com segurança, a geração é cancelada.
     await _analisarEscalasPdfAnexadas();
 
-    if (_geminiApiKey
-        .trim()
-        .isEmpty) {
+    if (_geminiApiKey.trim().isEmpty) {
       _adicionarAvisoGemini(
         'O Gemini não será utilizado nesta geração porque a chave GEMINI_API_KEY '
             'não está configurada. O aplicativo fará a interpretação local das '
@@ -149,8 +148,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
 
     final voluntariosEmbaralhados = List<CheckBoxModeloVoluntario>.from(
       nomeVoluntarios,
-    )
-      ..shuffle(random);
+    )..shuffle(random);
 
     Map<String, int> contagemGeralEscalas = {
       for (var v in voluntariosEmbaralhados) v.texto: 0,
@@ -164,6 +162,13 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     // local na mesma data continua contando como uma única escala mensal.
     final Map<String, Map<String, Set<String>>>
     datasEscaladasPorVoluntarioPorMes = {};
+
+    // Memória temporária da última data em que cada voluntário foi escalado.
+    // Guarda todos os locais em que atuou naquela data, para evitar que um
+    // voluntário com disponibilidade restrita caia sempre na mesma função.
+    // A memória existe somente durante esta geração e é atualizada ao fim
+    // de cada data, nunca entre vagas do mesmo dia.
+    final Map<String, Set<String>> ultimosLocaisPorVoluntario = {};
 
     await _atualizarEtapaCarregamento('Organizando a ordem dos locais...');
     final locaisEmOrdem = _ordenarLocaisPorDependencia(
@@ -214,7 +219,17 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       // podem reutilizar alguém escalado em uma das origens permitidas.
       final Map<String, Set<String>> locaisEscaladosPorVoluntario = {};
       final Map<String, dynamic> resultadosPorLocal = {};
-      for (final local in locaisEmOrdem) {
+      for (
+      int indiceLocal = 0;
+      indiceLocal < locaisEmOrdem.length;
+      indiceLocal++
+      ) {
+        final local = locaisEmOrdem[indiceLocal];
+        // Só considera como alternativa um local que ainda será processado
+        // nesta data. Assim, o voluntário não é retirado de uma vaga já
+        // preenchida anteriormente no mesmo dia.
+        final locaisRestantesNoDia =
+        locaisEmOrdem.skip(indiceLocal + 1).toList();
         final nomeLocal = local.nome;
         final vagasLocal = _extrairVagasLocal(local);
         final diaIdentificado = _identificarDiaChave(diaSemanaAtual);
@@ -255,8 +270,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
         } else if (ehLocalDependente) {
           debugPrint(
             '[ESCALA] Local "$nomeLocal" exige voluntário já escalado em uma origem: $locaisOrigemPermitidos. '
-                'Origens proibidas: ${regraDependencia?.locaisOrigemProibidos ??
-                const <String>[]}',
+                'Origens proibidas: ${regraDependencia?.locaisOrigemProibidos ?? const <String>[]}',
           );
         }
         if (permiteReutilizacaoSeNecessario && !ehLocalFazerEntrevista) {
@@ -278,6 +292,8 @@ mixin _MotorSorteioMixin on _TelaComPdf {
             diaAtual: diaAtual,
             datasEscaladasPorVoluntarioPorMes:
             datasEscaladasPorVoluntarioPorMes,
+            ultimosLocaisPorVoluntario: ultimosLocaisPorVoluntario,
+            locaisRestantesNoDia: locaisRestantesNoDia,
             permiteReutilizacaoSeNecessario: permiteReutilizacaoSeNecessario,
           );
 
@@ -343,11 +359,10 @@ mixin _MotorSorteioMixin on _TelaComPdf {
             final origensQueJustificaram =
             locaisOrigemPermitidos
                 .where(
-                  (origem) =>
-                  locaisJaEscaladoAntes.any(
-                        (jaEscalado) =>
-                    _normalizar(jaEscalado) == _normalizar(origem),
-                  ),
+                  (origem) => locaisJaEscaladoAntes.any(
+                    (jaEscalado) =>
+                _normalizar(jaEscalado) == _normalizar(origem),
+              ),
             )
                 .toList();
             debugPrint(
@@ -376,6 +391,19 @@ mixin _MotorSorteioMixin on _TelaComPdf {
         linha[local.nome] = resultadosPorLocal[local.nome] ?? 'Sem voluntário';
       }
 
+      // Atualiza a memória somente depois de terminar todas as funções
+      // desta data. Na próxima data elegível, o mesmo voluntário será
+      // direcionado preferencialmente a outro local. Depois de atuar nesse
+      // novo local, a referência anterior é substituída; assim, a repetição
+      // volta a ser permitida na ocorrência seguinte.
+      for (final entry in locaisEscaladosPorVoluntario.entries) {
+        final chaveVoluntario = _normalizar(entry.key);
+        if (chaveVoluntario.isNotEmpty && entry.value.isNotEmpty) {
+          ultimosLocaisPorVoluntario[chaveVoluntario] =
+          Set<String>.from(entry.value);
+        }
+      }
+
       escalaSorteada.add(linha);
     }
 
@@ -383,6 +411,105 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       'Sorteio concluído. Salvando a escala...',
     );
     await chamarCadastroItens();
+  }
+
+  /// Verifica se o voluntário restrito pode ser aproveitado em outro local
+  /// ainda não processado nesta mesma data, respeitando disponibilidade,
+  /// observações, dependências, PDF, limite mensal e conflitos de entrevista.
+  bool _possuiOutroLocalElegivelNoDia({
+    required CheckBoxModeloVoluntario voluntario,
+    required List<CheckBoxModeloLocalTrabalho> locaisRestantesNoDia,
+    required String diaSemanaAtual,
+    required String mesAtual,
+    required String diaAtual,
+    required Map<String, Set<String>> locaisEscaladosPorVoluntario,
+    required Map<String, Map<String, Set<String>>>
+    datasEscaladasPorVoluntarioPorMes,
+  }) {
+    final locaisJaEscalados =
+        locaisEscaladosPorVoluntario[voluntario.texto] ?? const <String>{};
+
+    if (locaisJaEscalados.length >= 2) return false;
+
+    final diaIdentificado = _identificarDiaChave(diaSemanaAtual);
+
+    for (final outroLocal in locaisRestantesNoDia) {
+      final nomeOutroLocalNormalizado = _normalizar(outroLocal.nome);
+
+      if (locaisJaEscalados.any(
+            (nome) => _normalizar(nome) == nomeOutroLocalNormalizado,
+      )) {
+        continue;
+      }
+
+      if (_extrairVagasLocal(outroLocal) <= 0) continue;
+
+      final abertoNoDia = _localPermiteDiaETurno(
+        local: outroLocal,
+        diaIdentificado: diaIdentificado,
+        ehPrimeiroHorario: _localEhPrimeiroHorario(outroLocal.nome),
+        ehSegundoHorario: _localEhSegundoHorario(outroLocal.nome),
+      );
+      if (!abertoNoDia) continue;
+
+      if (!_voluntarioPodeTrabalharNoDia(
+        voluntario,
+        diaSemanaAtual,
+        outroLocal,
+      )) {
+        continue;
+      }
+
+      if (_voluntarioJaEstaEmEscalaPdf(voluntario.texto, diaAtual)) {
+        continue;
+      }
+
+      if (!_respeitaLimiteMensal(
+        voluntario: voluntario,
+        mes: mesAtual,
+        dia: diaAtual,
+        datasEscaladasPorMes: datasEscaladasPorVoluntarioPorMes,
+      )) {
+        continue;
+      }
+
+      final regraOutroLocal = _regrasLocaisIA[outroLocal.nome];
+      final origensProibidas =
+          regraOutroLocal?.locaisOrigemProibidos ?? const <String>[];
+      final temOrigemProibida = origensProibidas.any(
+            (proibido) => locaisJaEscalados.any(
+              (jaEscalado) => _normalizar(jaEscalado) == _normalizar(proibido),
+        ),
+      );
+      if (temOrigemProibida) continue;
+
+      if (_conflitaComOutraFuncaoDeEntrevista(
+        localDestino: outroLocal.nome,
+        locaisJaEscalados: locaisJaEscalados,
+      )) {
+        continue;
+      }
+
+      final origensPermitidas =
+          regraOutroLocal?.locaisOrigemPermitidos ?? const <String>[];
+      final ehFazerEntrevista =
+          _tipoFuncaoEntrevista(outroLocal.nome) == 'fazer_entrevista';
+
+      // Dependências rígidas continuam sendo respeitadas. A entrevista é
+      // exceção: suas origens são preferência, e não exigência.
+      if (!ehFazerEntrevista && origensPermitidas.isNotEmpty) {
+        final possuiOrigem = origensPermitidas.any(
+              (origem) => locaisJaEscalados.any(
+                (jaEscalado) => _normalizar(jaEscalado) == _normalizar(origem),
+          ),
+        );
+        if (!possuiOrigem) continue;
+      }
+
+      return true;
+    }
+
+    return false;
   }
 
   String _escolherVoluntarioEquilibrado({
@@ -396,6 +523,8 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     required String diaAtual,
     required Map<String, Map<String, Set<String>>>
     datasEscaladasPorVoluntarioPorMes,
+    required Map<String, Set<String>> ultimosLocaisPorVoluntario,
+    required List<CheckBoxModeloLocalTrabalho> locaisRestantesNoDia,
     bool permiteReutilizacaoSeNecessario = false,
   }) {
     final String nomeLocal = local.nome;
@@ -416,11 +545,10 @@ mixin _MotorSorteioMixin on _TelaComPdf {
         final locaisJaEscalados =
             locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
         return locaisOrigemProibidos.any(
-              (proibido) =>
-              locaisJaEscalados.any(
-                    (jaEscalado) =>
-                _normalizar(jaEscalado) == _normalizar(proibido),
-              ),
+              (proibido) => locaisJaEscalados.any(
+                (jaEscalado) =>
+            _normalizar(jaEscalado) == _normalizar(proibido),
+          ),
         );
       })
           .map((vol) => vol.texto)
@@ -448,8 +576,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
         locaisJaEscalados: locaisJaEscalados,
       )) {
         debugPrint(
-          '[ESCALA][ENTREVISTA][BLOQUEIO] ${vol
-              .texto} não pode ser selecionado para "$nomeLocal": '
+          '[ESCALA][ENTREVISTA][BLOQUEIO] ${vol.texto} não pode ser selecionado para "$nomeLocal": '
               'já está em uma função simultânea de entrevista ($locaisJaEscalados). '
               'É necessário escolher outra pessoa.',
         );
@@ -468,10 +595,8 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       // inclusive em locais que autorizam reaproveitamento por dependência.
       if (locaisJaEscalados.length >= 2) {
         debugPrint(
-          '[ESCALA][REUTILIZAÇÃO][BLOQUEIO] ${vol
-              .texto} não será selecionado para "$nomeLocal": '
-              'já possui ${locaisJaEscalados
-              .length} funções nesta data ($locaisJaEscalados). '
+          '[ESCALA][REUTILIZAÇÃO][BLOQUEIO] ${vol.texto} não será selecionado para "$nomeLocal": '
+              'já possui ${locaisJaEscalados.length} funções nesta data ($locaisJaEscalados). '
               'O limite é uma função original + uma adicional.',
         );
         return false;
@@ -481,8 +606,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       // receber outra função nesta mesma data; em outro dia continua elegível.
       if (_voluntarioJaEstaEmEscalaPdf(vol.texto, diaAtual)) {
         debugPrint(
-          '[ESCALA][PDF][BLOQUEIO] ${vol
-              .texto} já consta em uma escala anexada em $diaAtual. '
+          '[ESCALA][PDF][BLOQUEIO] ${vol.texto} já consta em uma escala anexada em $diaAtual. '
               'Será considerado somente em outra data.',
         );
         return false;
@@ -568,11 +692,9 @@ mixin _MotorSorteioMixin on _TelaComPdf {
         final jaEscalados =
             locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
         return locaisOrigemPermitidos.any(
-              (origem) =>
-              jaEscalados.any(
-                    (jaEscalado) =>
-                _normalizar(jaEscalado) == _normalizar(origem),
-              ),
+              (origem) => jaEscalados.any(
+                (jaEscalado) => _normalizar(jaEscalado) == _normalizar(origem),
+          ),
         );
       }).toList();
     } else {
@@ -621,13 +743,88 @@ mixin _MotorSorteioMixin on _TelaComPdf {
           });
           debugPrint(
             '[ESCALA][RESERVA][PLANO B] "$nomeLocal": sem voluntários livres. '
-                'Candidatos já escalados=${elegiveisHoje
-                .map((v) => v.texto)
-                .toList()}.',
+                'Candidatos já escalados=${elegiveisHoje.map((v) => v.texto).toList()}.',
           );
         }
       } else {
         elegiveisHoje = <CheckBoxModeloVoluntario>[];
+      }
+    }
+
+    // Evita repetir o mesmo local em ocorrências consecutivas para quem
+    // possui disponibilidade limitada (por exemplo, somente aos domingos).
+    // A regra é uma preferência: só afasta o candidato desta vaga quando
+    // existe outro local compatível que ainda será sorteado nesta data.
+    if (elegiveisHoje.isNotEmpty && locaisRestantesNoDia.isNotEmpty) {
+      final tamanhoOriginal = elegiveisHoje.length;
+      final candidatosComRotacao = elegiveisHoje.where((vol) {
+        if (_isDisponivelTodosOsDias(vol)) return true;
+
+        final locaisAnteriores =
+            ultimosLocaisPorVoluntario[_normalizar(vol.texto)] ??
+                const <String>{};
+        final repetiriaLocal = locaisAnteriores.any(
+              (localAnterior) => _normalizar(localAnterior) == _normalizar(nomeLocal),
+        );
+
+        if (!repetiriaLocal) return true;
+
+        // Se ele já recebeu nesta data uma função em um local diferente dos
+        // locais da última data, a alternância já aconteceu. Não o devolve
+        // depois para o local antigo como uma segunda função no mesmo dia.
+        final locaisJaHoje =
+            locaisEscaladosPorVoluntario[vol.texto] ?? const <String>{};
+        final jaAlternouNestaData = locaisJaHoje.any(
+              (localHoje) => !locaisAnteriores.any(
+                (localAnterior) =>
+            _normalizar(localAnterior) == _normalizar(localHoje),
+          ),
+        );
+        if (jaAlternouNestaData) {
+          debugPrint(
+            '[ESCALA][DISTRIBUIÇÃO][ALTERNÂNCIA] ${vol.texto} já foi '
+                'direcionado a outro local nesta data ($locaisJaHoje); não será '
+                'repetido em "$nomeLocal".',
+          );
+          return false;
+        }
+
+        final possuiAlternativa = _possuiOutroLocalElegivelNoDia(
+          voluntario: vol,
+          locaisRestantesNoDia: locaisRestantesNoDia,
+          diaSemanaAtual: diaSemanaAtual,
+          mesAtual: mesAtual,
+          diaAtual: diaAtual,
+          locaisEscaladosPorVoluntario: locaisEscaladosPorVoluntario,
+          datasEscaladasPorVoluntarioPorMes:
+          datasEscaladasPorVoluntarioPorMes,
+        );
+
+        if (possuiAlternativa) {
+          debugPrint(
+            '[ESCALA][DISTRIBUIÇÃO][ALTERNÂNCIA] ${vol.texto} não será '
+                'repetido em "$nomeLocal" nesta ocorrência, pois já atuou nesse '
+                'local na última data e possui outra opção compatível. '
+                'Locais anteriores: $locaisAnteriores.',
+          );
+          return false;
+        }
+
+        debugPrint(
+          '[ESCALA][DISTRIBUIÇÃO][REPETIÇÃO PERMITIDA] ${vol.texto} '
+              'poderá permanecer em "$nomeLocal": não há outro local elegível '
+              'disponível nesta data.',
+        );
+        return true;
+      }).toList();
+
+      elegiveisHoje = candidatosComRotacao;
+      if (elegiveisHoje.isEmpty && tamanhoOriginal > 0) {
+        debugPrint(
+          '[ESCALA][DISTRIBUIÇÃO][FALLBACK] Todos os candidatos desta vaga '
+              'foram direcionados a outros locais compatíveis. O sorteio tentará '
+              'aproveitá-los nos locais seguintes desta mesma data.',
+        );
       }
     }
 
@@ -649,8 +846,9 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     final aindaNaoEscaladosNesteMes =
     elegiveisHoje.where((vol) {
       final limite = _regrasObservacoesIA[vol.texto]?.maximoEscalasPorMes;
-      if (limite == null || mesAtual.isEmpty || diaAtual.isEmpty)
+      if (limite == null || mesAtual.isEmpty || diaAtual.isEmpty) {
         return false;
+      }
       final datasDoMes =
           datasEscaladasPorVoluntarioPorMes[vol.texto]?[mesAtual] ??
               const <String>{};
@@ -669,8 +867,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       final escolhidoMensal = aindaNaoEscaladosNesteMes.first;
       debugPrint(
         '[ESCALA][FREQUÊNCIA] Priorizando ${escolhidoMensal.texto}: '
-            'limite mensal de ${_regrasObservacoesIA[escolhidoMensal.texto]!
-            .maximoEscalasPorMes} '
+            'limite mensal de ${_regrasObservacoesIA[escolhidoMensal.texto]!.maximoEscalasPorMes} '
             'data(s), ainda não escalado em $mesAtual.',
       );
       return escolhidoMensal.texto;
@@ -732,9 +929,11 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     return elegiveisHoje.first.texto;
   }
 
-  bool _voluntarioPodeTrabalharNoDia(CheckBoxModeloVoluntario vol,
+  bool _voluntarioPodeTrabalharNoDia(
+      CheckBoxModeloVoluntario vol,
       String diaSemanaAtual,
-      CheckBoxModeloLocalTrabalho local,) {
+      CheckBoxModeloLocalTrabalho local,
+      ) {
     String diasPermitidos = _normalizar(vol.diasDisponiveis);
     String obsVoluntario = _normalizar(vol.observacao);
     String categoriaVol = _normalizar(vol.categoriaVoluntario);
@@ -773,8 +972,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     // Locais sem 01/02 (oferta, reserva etc.) são neutros e continuam elegíveis.
     if (somenteSegundo && ehPrimeiroHorario) {
       debugPrint(
-        '[ESCALA][TURNO] ${vol.texto} não pode ser escalado em "${local
-            .nome}": '
+        '[ESCALA][TURNO] ${vol.texto} não pode ser escalado em "${local.nome}": '
             'observação exige somente o segundo horário; este local está '
             'identificado como primeiro horário.',
       );
@@ -782,8 +980,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     }
     if (somentePrimeiro && ehSegundoHorario) {
       debugPrint(
-        '[ESCALA][TURNO] ${vol.texto} não pode ser escalado em "${local
-            .nome}": '
+        '[ESCALA][TURNO] ${vol.texto} não pode ser escalado em "${local.nome}": '
             'observação exige somente o primeiro horário; este local está '
             'identificado como segundo horário.',
       );
@@ -937,6 +1134,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
       await _atualizarEtapaCarregamento(
         'Escala salva com sucesso! Abrindo os detalhes...',
       );
+      if (!mounted) return;
 
       MetodosAuxiliares.exibirMensagens(
         Constantes.tipoNotificacaoSucesso,
@@ -962,8 +1160,10 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     );
   }
 
-  Future<void> cadastrarItens(List<MapEntry<String, dynamic>> escala,
-      String idDocumentoFirebase,) async {
+  Future<void> cadastrarItens(
+      List<MapEntry<String, dynamic>> escala,
+      String idDocumentoFirebase,
+      ) async {
     final colecaoDados = FirebaseFirestore.instance
         .collection(nomeColecaoUsuariosFireBase)
         .doc(uidUsuario)
@@ -998,7 +1198,8 @@ mixin _MotorSorteioMixin on _TelaComPdf {
   }
 
   Map<String, dynamic> criarMapComTodosOsDados(
-      List<MapEntry<String, dynamic>> escala,) {
+      List<MapEntry<String, dynamic>> escala,
+      ) {
     Map<String, dynamic> itemFinal = {};
     for (var element in escala) {
       itemFinal[element.key] = element.value;
@@ -1010,9 +1211,7 @@ mixin _MotorSorteioMixin on _TelaComPdf {
     final formulario = validacaoFormulario.currentState;
     if (formulario == null || !formulario.validate()) return;
 
-    if (uidUsuario
-        .trim()
-        .isEmpty) {
+    if (uidUsuario.trim().isEmpty) {
       chamarExibirMensagemErro(
         'Não foi possível identificar o usuário para salvar a escala.',
       );

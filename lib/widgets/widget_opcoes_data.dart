@@ -242,7 +242,7 @@ class _WidgetOpcoesDataState extends State<WidgetOpcoesData> {
               child: const Text(
                 'Salvar',
                 style: TextStyle(
-                  color: PaletaCores.corAzulEscuro,
+                  color: Colors.black,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -500,7 +500,7 @@ class _WidgetOpcoesDataState extends State<WidgetOpcoesData> {
         ),
         title: Text(checkBoxModel.texto, style: const TextStyle(fontSize: 18)),
         value: checkBoxModel.checked,
-        side: const BorderSide(width: 2, color: PaletaCores.corAzulEscuro),
+        side: const BorderSide(width: 2, color: Colors.black),
         onChanged: (value) {
           setState(() {
             checkBoxModel.checked = value!;

@@ -170,7 +170,7 @@ abstract class _TelaGerarEscalaBase extends State<TelaGerarEscala> {
   }
 }
 
-// Cadeia de composição: cada mixin acrescenta uma responsabilidade ao State.
+// Cadeia de composição: cada mixin acrescenta uma responsabilidade a classe.
 // A ordem garante que os módulos de nível superior possam reutilizar os
 // recursos dos módulos anteriores sem duplicar lógica.
 class _TelaComLog = _TelaGerarEscalaBase with _LogEscalaMixin;

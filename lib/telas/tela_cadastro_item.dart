@@ -52,6 +52,11 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.immersiveSticky,
+      overlays: [SystemUiOverlay.bottom],
+    );
+
     uidUsuario =
         PassarPegarDados.recuperarInformacoesUsuario().entries.first.value;
     dataFormatada = "${formatarData(dataSelecionada)} ";
@@ -59,8 +64,8 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     carregarCampos();
   }
 
-  carregarCampos() async {
-    itensRecebidosCabecalhoLinha = PassarPegarDados.recuperarItens();
+  void carregarCampos() {
+    itensRecebidosCabecalhoLinha = Map.from(PassarPegarDados.recuperarItens());
     itensRecebidosCabecalhoLinha.removeWhere((key, value) {
       return key.toString().contains(Constantes.editar);
     });
@@ -70,7 +75,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     carregarLabelCampos();
   }
 
-  carregarLabelCampos() {
+  void carregarLabelCampos() {
     setState(() {
       itensRecebidosCabecalhoLinha.forEach((key, value) {
         if (!(key.toString().contains(Constantes.dataCulto) ||
@@ -87,7 +92,6 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
       Switch(
         inactiveThumbColor: PaletaCores.corAzulEscuro,
         value: valorBotao,
-        activeColor: PaletaCores.corAzulEscuro,
         onChanged: (bool valor) {
           setState(() {
             exibirTrocaTurno = !exibirTrocaTurno;
@@ -100,14 +104,16 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
 
   @override
   void dispose() {
-    super.dispose();
     PassarPegarDados.passarDataComComplemento("");
     PassarPegarDados.passarCamposItem([]);
+    super.dispose();
   }
 
-  redirecionarTelaCadastroNovoCampo() {
-    var dados = {};
-    PassarPegarDados.passarItens(itensRecebidosCabecalhoLinha);
+  void redirecionarTelaCadastroNovoCampo() {
+    if (!mounted) return;
+    var dados = <String, dynamic>{};
+    PassarPegarDados.passarItens(Map.from(itensRecebidosCabecalhoLinha));
+    PassarPegarDados.passarIdAtualizarSelecionado("");
     dados[Constantes.rotaArgumentoNomeEscala] = widget.nomeTabela;
     dados[Constantes.rotaArgumentoIDEscalaSelecionada] =
         widget.idTabelaSelecionada;
@@ -120,9 +126,11 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     );
   }
 
-  redirecionarTelaRemoverCampos() {
-    var dados = {};
-    PassarPegarDados.passarItens(itensRecebidosCabecalhoLinha);
+  void redirecionarTelaRemoverCampos() {
+    if (!mounted) return;
+    var dados = <String, dynamic>{};
+    PassarPegarDados.passarItens(Map.from(itensRecebidosCabecalhoLinha));
+    PassarPegarDados.passarIdAtualizarSelecionado("");
     dados[Constantes.rotaArgumentoNomeEscala] = widget.nomeTabela;
     dados[Constantes.rotaArgumentoIDEscalaSelecionada] =
         widget.idTabelaSelecionada;
@@ -135,21 +143,19 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     );
   }
 
-  // // metodo para recuperar os horarios definidos
-  // // e gravados no share preferences
-  recuperarHorarioTroca() async {
+  Future<void> recuperarHorarioTroca() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     String horarioSemana =
         prefs.getString(Constantes.sharePreferencesAjustarHorarioSemana) ?? '';
     String horarioFinalSemana =
         prefs.getString(Constantes.sharePreferencesAjustarHorarioFinalSemana) ??
-        '';
+            '';
     String horarioTrocaTurnoSemana =
         prefs.getString(Constantes.sharePreferencesTrocaHorarioSemana) ?? '';
     String horarioTrocaTurnoFinalSemana =
         prefs.getString(Constantes.sharePreferencesTrocaHorarioFinalSemana) ??
-        '';
-    // verificando se a data corresponde a um dia do fim de semana
+            '';
+    if (!mounted) return;
     if (dataFormatada.contains(Constantes.diaSabado.toLowerCase()) ||
         dataFormatada.contains(Constantes.diaDomingo.toLowerCase())) {
       setState(() {
@@ -164,25 +170,26 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
         if (exibirTrocaTurno) {
           horarioTroca = "$horarioSemana $horarioTrocaTurnoSemana";
         } else {
-          horarioTroca = horarioFinalSemana;
+          horarioTroca = horarioSemana;
         }
       });
     }
     formatarHorario(horarioTroca);
   }
 
-  formatarHorario(String horarioRecuperado) {
+  void formatarHorario(String horarioRecuperado) {
     final horarioLimpo = horarioRecuperado
         .replaceAll(Textos.widgetAjustarHorarioInicio, "")
         .trim();
 
     if (horarioLimpo.isEmpty) return;
 
-    // Pega apenas o primeiro horário caso haja troca de turno (ex.: "19:00 21:00")
     final primeiroHorario = horarioLimpo.split(RegExp(r'\s+')).first;
 
     try {
-      final conversaoHorarioPData = DateFormat("HH:mm").parseStrict(primeiroHorario);
+      final conversaoHorarioPData = DateFormat(
+        "HH:mm",
+      ).parseStrict(primeiroHorario);
       setState(() {
         horarioTimePicker = TimeOfDay.fromDateTime(conversaoHorarioPData);
       });
@@ -191,13 +198,14 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     }
   }
 
-  formatarData(DateTime data) {
+  String formatarData(DateTime data) {
     String dataFormatada = DateFormat("dd/MM/yyyy EEEE", "pt_BR").format(data);
     return dataFormatada;
   }
 
-  redirecionarTelaAnterior() {
-    var dados = {};
+  void redirecionarTelaAnterior() {
+    if (!mounted) return;
+    var dados = <String, dynamic>{};
     dados[Constantes.rotaArgumentoNomeEscala] = widget.nomeTabela;
     dados[Constantes.rotaArgumentoIDEscalaSelecionada] =
         widget.idTabelaSelecionada;
@@ -208,9 +216,10 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     );
   }
 
-  verificarCarregamentoDadosConcluido() {
+  void verificarCarregamentoDadosConcluido() {
+    if (!mounted) return;
     String dados =
-        PassarPegarDados.recuperarConfirmacaoSelecaoDataComplemento();
+    PassarPegarDados.recuperarConfirmacaoSelecaoDataComplemento();
     if (dados.isEmpty) {
       Timer(const Duration(seconds: 1), () {
         verificarCarregamentoDadosConcluido();
@@ -228,39 +237,40 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     }
   }
 
-  chamarAdicionarItens() {
+  void chamarAdicionarItens() {
     itemDigitado[Constantes.dataCulto] = dataFormatada;
     itemDigitado[Constantes.horarioTrabalho] = horarioTroca;
     cadastrarItens(widget.idTabelaSelecionada);
   }
 
-  cadastrarItens(String idDocumentoFirebase) async {
+  Future<void> cadastrarItens(String idDocumentoFirebase) async {
     setState(() {
       exibirWidgetCarregamento = true;
     });
     try {
       var db = FirebaseFirestore.instance;
-      db
+      await db
           .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
           .collection(nomeColecaoFireBase)
           .doc(idDocumentoFirebase)
           .collection(nomeDocumentoFireBase)
           .doc()
-          .set(criarMapCompativel(itemDigitado))
-          .then((value) {
-            setState(() {
-              itemDigitado.removeWhere((key, value) {
-                return key.toString().contains(Constantes.dataCulto);
-              });
-              itemDigitado.removeWhere((key, value) {
-                return key.toString().contains(Constantes.horarioTrabalho);
-              });
-              exibirWidgetCarregamento = false;
-            });
-            chamarExibirMensagemSucesso();
-          });
+          .set(criarMapCompativel(itemDigitado));
+
+      if (!mounted) return;
+      setState(() {
+        itemDigitado.removeWhere((key, value) {
+          return key.toString().contains(Constantes.dataCulto);
+        });
+        itemDigitado.removeWhere((key, value) {
+          return key.toString().contains(Constantes.horarioTrabalho);
+        });
+        exibirWidgetCarregamento = false;
+      });
+      chamarExibirMensagemSucesso();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         exibirWidgetCarregamento = false;
       });
@@ -268,7 +278,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     }
   }
 
-  chamarExibirMensagemErro(String erro) {
+  void chamarExibirMensagemErro(String erro) {
     MetodosAuxiliares.exibirMensagens(
       Constantes.tipoNotificacaoErro,
       erro,
@@ -276,7 +286,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     );
   }
 
-  chamarExibirMensagemSucesso() {
+  void chamarExibirMensagemSucesso() {
     MetodosAuxiliares.exibirMensagens(
       Constantes.tipoNotificacaoSucesso,
       Textos.notificacaoSucesso,
@@ -284,40 +294,41 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     );
   }
 
-  //metodo para converter map do tipo dynamic,dynamic para o tipo String,dynamic
-  criarMapCompativel(Map escala) {
+  Map<String, dynamic> criarMapCompativel(Map escala) {
     Map<String, dynamic> itemFinal = {};
-    //percorrendo a escala para pegar cada item da escala
-    // e colocar num Map para ser retornado
     escala.forEach((key, value) {
       itemFinal[key.toString()] = value.toString();
     });
     return itemFinal;
   }
 
-  Widget botoesIcones(IconData icone, double tamanhoBotao, Color corBotao,String legenda) =>
-      SizedBox(
-        height: tamanhoBotao,
-        width: tamanhoBotao,
-        child: FloatingActionButton(
-          tooltip: legenda,
-          heroTag: icone.toString(),
-          elevation: 0,
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: corBotao),
-            borderRadius: BorderRadius.all(Radius.circular(10)),
-          ),
-          onPressed: () async {
-            if (icone == Constantes.iconeMudarHorario) {
-              exibirTimePicker();
-            } else if (icone == Constantes.iconeDataCulto) {
-              exibirDataPicker();
-            }
-          },
-          child: Icon(icone, color: PaletaCores.corAzulEscuro, size: 30),
-        ),
-      );
+  Widget botoesIcones(
+      IconData icone,
+      double tamanhoBotao,
+      Color corBotao,
+      String legenda,
+      ) => SizedBox(
+    height: tamanhoBotao,
+    width: tamanhoBotao,
+    child: FloatingActionButton(
+      tooltip: legenda,
+      heroTag: icone.toString(),
+      elevation: 0,
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: corBotao),
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+      ),
+      onPressed: () async {
+        if (icone == Constantes.iconeMudarHorario) {
+          exibirTimePicker();
+        } else if (icone == Constantes.iconeDataCulto) {
+          exibirDataPicker();
+        }
+      },
+      child: Icon(icone, color: PaletaCores.corAzulEscuro, size: 30),
+    ),
+  );
 
   Widget camposFormulario(double larguraTela, String label) => Container(
     padding: const EdgeInsets.only(
@@ -327,6 +338,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
       bottom: 5.0,
     ),
     child: TextFormField(
+      initialValue: itemDigitado[label],
       onChanged: (value) {
         itemDigitado[label] = value;
       },
@@ -337,12 +349,10 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
 
   Widget botoesAcoes(String nomeBotao) => SizedBox(
     height: 40,
-    width: nomeBotao == Textos.btnOpcaoData ? 120 : 110,
+    width: nomeBotao == Textos.btnOpcaoData ? 140 : 110,
     child: FloatingActionButton(
       heroTag: nomeBotao,
       onPressed: () async {
-        // verificando o tipo do botao
-        // para fazer acoes diferentes
         if (nomeBotao == Textos.btnSalvar) {
           if (_formKeyFormulario.currentState!.validate()) {
             chamarAdicionarItens();
@@ -363,18 +373,18 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
       child: Text(
         nomeBotao,
         textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.black),
+        style: const TextStyle(color: Colors.black),
       ),
     ),
   );
 
-  exibirTimePicker() async {
+  Future<void> exibirTimePicker() async {
     TimeOfDay? novoHorario = await showTimePicker(
       context: context,
       helpText:
-          contadorTimerPicker == 1
-              ? Textos.descricaoTimePickerHorarioTroca
-              : Textos.descricaoTimePickerHorarioInicial,
+      contadorTimerPicker == 1
+          ? Textos.descricaoTimePickerHorarioTroca
+          : Textos.descricaoTimePickerHorarioInicial,
       initialTime: horarioTimePicker!,
       builder: (context, child) {
         return Theme(
@@ -390,7 +400,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
         );
       },
     );
-    if (novoHorario != null) {
+    if (novoHorario != null && mounted) {
       setState(() {
         horarioTimePicker = novoHorario;
         if (exibirTrocaTurno) {
@@ -405,7 +415,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     }
   }
 
-  acaoTimerPickerTrocaTurno() {
+  void acaoTimerPickerTrocaTurno() {
     contadorTimerPicker++;
     if (contadorTimerPicker == 1) {
       horarioTroca = MetodosAuxiliares.formatarHorarioAjuste(
@@ -423,9 +433,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
     }
   }
 
-  // metodo para exibir data picker para
-  // o usuario selecionar uma data
-  exibirDataPicker() {
+  void exibirDataPicker() {
     showDatePicker(
       helpText: Textos.descricaoDataPicker,
       context: context,
@@ -446,18 +454,13 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
         );
       },
     ).then((date) {
+      if (!mounted) return;
       setState(() {
-        //definindo que a  variavel vai receber o
-        // valor selecionado no data picker
         if (date != null) {
           dataSelecionada = date;
         }
       });
-      //Definindo que a variavel vai receber
-      // o valor do metodo mais um pequeno espaco no final
-      // espaco esse utilizado para o complemento de data para nao ficar grudado
       dataFormatada = "${formatarData(dataSelecionada)} ";
-      //chamando metodo para recuperar o horario de trabalho
       recuperarHorarioTroca();
     });
   }
@@ -466,12 +469,6 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
   Widget build(BuildContext context) {
     double alturaTela = MediaQuery.of(context).size.height;
     double larguraTela = MediaQuery.of(context).size.width;
-    Timer(Duration(seconds: 2), () {
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.immersiveSticky,
-        overlays: [SystemUiOverlay.bottom],
-      );
-    });
     return Theme(
       data: estilo.estiloGeral,
       child: GestureDetector(
@@ -481,15 +478,12 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde);
             } else if (exibirTelaOpcaoData) {
               return WidgetOpcoesData(dataSelecionada: dataFormatada);
             } else {
               return Scaffold(
                 appBar: AppBar(
-                  //Colocando Visible negando o valor da variavel ou quando a variavel for verdadeira
-                  // para que quando o usuario clicar para mostrar o widget de opcoes data
-                  // estes campos sejam ocultados enquanto a  tela de carregamento aparece
                   title: Text(Textos.telaCadastroTitulo),
                   leading: IconButton(
                     color: Colors.white,
@@ -537,7 +531,8 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
                               botoesIcones(
                                 Constantes.iconeDataCulto,
                                 40,
-                                PaletaCores.corCastanho,Textos.btnData
+                                PaletaCores.corCastanho,
+                                Textos.btnData,
                               ),
                               botoesAcoes(Textos.btnOpcaoData),
                               Column(
@@ -551,7 +546,8 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
                                   botoesIcones(
                                     Constantes.iconeMudarHorario,
                                     40,
-                                    PaletaCores.corCastanho,Textos.btnHorarioTrocaTurno
+                                    PaletaCores.corCastanho,
+                                    Textos.btnHorarioTrocaTurno,
                                   ),
                                 ],
                               ),
@@ -579,18 +575,18 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
                           Form(
                             key: _formKeyFormulario,
                             child: Container(
-                              padding: EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.only(bottom: 10),
                               width: larguraTela,
                               height: alturaTela * 0.47,
                               child: GridView.builder(
                                 gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount:
-                                          MetodosAuxiliares.quantidadeColunasGridView(
-                                            larguraTela,
-                                          ),
-                                      mainAxisExtent: 70,
-                                    ),
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount:
+                                  MetodosAuxiliares.quantidadeColunasGridView(
+                                    larguraTela,
+                                  ),
+                                  mainAxisExtent: 70,
+                                ),
                                 itemCount: itemDigitado.length,
                                 itemBuilder: (context, index) {
                                   return camposFormulario(

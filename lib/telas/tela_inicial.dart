@@ -251,10 +251,13 @@ class _TelaInicialState extends State<TelaInicial> {
           return Scaffold(
             appBar: AppBar(
               title: Text(Textos.nomeApp),
-              leading: const Image(
-                image: AssetImage('assets/imagens/Logo.png'),
-                width: 10,
-                height: 10,
+              leading:  Container(
+                margin: EdgeInsets.all(5),
+                child: Image(
+                    image: AssetImage('assets/imagens/Logo.png'),
+                    width: 10,
+                    height: 10,
+              )
               ),
               actions: [
                 botoesIcones(

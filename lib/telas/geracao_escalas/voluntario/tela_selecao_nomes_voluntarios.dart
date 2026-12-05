@@ -65,7 +65,7 @@ class _TelaSelecaoNomesVoluntariosState
 
   String _padronizarNomeCompleto(String nome) {
     final limpo =
-    nome.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+        nome.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
     if (limpo.isEmpty || limpo == '-') return limpo;
 
     final palavras = limpo.toLowerCase().split(' ');
@@ -73,14 +73,14 @@ class _TelaSelecaoNomesVoluntariosState
         .asMap()
         .entries
         .map((entry) {
-      final int idx = entry.key;
-      final String palavra = entry.value;
-      if (palavra.isEmpty) return palavra;
-      if (idx > 0 && _conectoresMinusculos.contains(palavra)) {
-        return palavra;
-      }
-      return palavra[0].toUpperCase() + palavra.substring(1);
-    })
+          final int idx = entry.key;
+          final String palavra = entry.value;
+          if (palavra.isEmpty) return palavra;
+          if (idx > 0 && _conectoresMinusculos.contains(palavra)) {
+            return palavra;
+          }
+          return palavra[0].toUpperCase() + palavra.substring(1);
+        })
         .join(' ');
   }
 
@@ -103,169 +103,180 @@ class _TelaSelecaoNomesVoluntariosState
   }
 
   Widget checkBoxPersonalizado(
-      CheckBoxModeloVoluntario checkBoxModel,
-      double largura,
-      ) => Card(
-    shape: OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(20)),
-      borderSide: BorderSide(
-        width: 1,
-        color:
-        checkBoxModel.checked == true
-            ? PaletaCores.corCastanho
-            : PaletaCores.corAzulCiano,
-      ),
-    ),
-    child: CheckboxListTile(
-      activeColor: PaletaCores.corAzulEscuro,
-      checkColor: PaletaCores.corRosaClaro,
-      secondary: SizedBox(
-        width: 80,
-        height: 40,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            SizedBox(
-              width: 30,
-              height: 30,
-              child: FloatingActionButton(
-                tooltip: Textos.btnExcluir,
-                heroTag: "btnExcluir ${checkBoxModel.id}",
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: Colors.red, width: 1),
-                ),
-                child: const Icon(Icons.close, size: 20),
-                onPressed: () {
-                  alertaExclusao(context, checkBoxModel);
-                },
-              ),
-            ),
-            SizedBox(
-              width: 30,
-              height: 30,
-              child: FloatingActionButton(
-                tooltip: Textos.btnEditar,
-                heroTag: "btnEditar ${checkBoxModel.id}",
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(color: PaletaCores.corCastanho, width: 1),
-                ),
-                child: const Icon(Icons.edit, size: 20),
-                onPressed: () {
-                  var dadosUsuario = {};
-                  dadosUsuario[Constantes
-                      .rotaArgumentoAtualizarDadosVoluntario] =
-                      checkBoxModel;
-                  Navigator.pushReplacementNamed(
-                    context,
-                    Constantes.rotaTelaAtualizarDadosVoluntario,
-                    arguments: dadosUsuario,
-                  );
-                },
-              ),
-            ),
-          ],
+    CheckBoxModeloVoluntario checkBoxModel,
+    double largura,
+  ) {
+    final bool isChecked = checkBoxModel.checked ?? false;
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
+        side: BorderSide(
+          width: 1,
+          color: isChecked ? PaletaCores.corCastanho : PaletaCores.corAzulCiano,
         ),
       ),
-      title: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _padronizarNomeCompleto(checkBoxModel.texto),
-            style: const TextStyle(fontSize: 18),
-          ),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            checkBoxModel.checked = !isChecked;
+            verificarItensSelecionados();
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Container(
-                  margin: EdgeInsets.only(right: 10),
-                  height: 20,
-                  child: Row(
-                    children: [
-                      Text(
-                        Textos.telaSelecaoVoluntariosCategoria,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    margin: EdgeInsets.all(3),
+                    width: Platform.isAndroid || Platform.isIOS ? 40: 30,
+                    height: Platform.isAndroid || Platform.isIOS ? 40: 30,
+                    child: FloatingActionButton(
+                      tooltip: Textos.btnExcluir,
+                      heroTag: "btnExcluir ${checkBoxModel.id}",
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: Colors.red, width: 1),
+                      ),
+                      child:Icon(Icons.close, size: Platform.isAndroid || Platform.isIOS ? 25: 20),
+                      onPressed: () {
+                        alertaExclusao(context, checkBoxModel);
+                      },
+                    ),
+                  ),
+                  Container(
+                    margin: EdgeInsets.all(3),
+                    width: Platform.isAndroid || Platform.isIOS ? 40: 30,
+                    height: Platform.isAndroid || Platform.isIOS ? 40: 30,
+                    child: FloatingActionButton(
+                      tooltip: Textos.btnEditar,
+                      heroTag: "btnEditar ${checkBoxModel.id}",
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                          color: PaletaCores.corCastanho,
+                          width: 1,
                         ),
                       ),
-                      Text(
-                        checkBoxModel.categoriaVoluntario.replaceAll("_", " "),
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ],
+                      child:Icon(Icons.edit, size: Platform.isAndroid || Platform.isIOS ? 25: 20),
+                      onPressed: () {
+                        var dadosUsuario = {};
+                        dadosUsuario[Constantes
+                                .rotaArgumentoAtualizarDadosVoluntario] =
+                            checkBoxModel;
+                        Navigator.pushReplacementNamed(
+                          context,
+                          Constantes.rotaTelaAtualizarDadosVoluntario,
+                          arguments: dadosUsuario,
+                        );
+                      },
+                    ),
                   ),
+                ],
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      checkBoxModel.texto.replaceAll("_", " ").toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                   Wrap(
+                     spacing: 10,
+                     children: [
+                     Wrap(
+                       alignment: WrapAlignment.start,
+                       crossAxisAlignment: WrapCrossAlignment.start,
+                       children: [
+                         Text(
+                           Textos.telaSelecaoVoluntariosCategoria,
+                           style: const TextStyle(
+                             fontSize: 14,
+                             fontWeight: FontWeight.bold,
+                           ),
+                         ),
+                         Text(
+                           checkBoxModel.categoriaVoluntario.replaceAll(
+                             "_",
+                             " ",
+                           ),
+                           style: const TextStyle(fontSize: 14),
+                         ),
+                       ],
+                     ),
+                     Wrap(
+                       alignment: WrapAlignment.start,
+                       crossAxisAlignment: WrapCrossAlignment.start,
+                       children: [
+                         Text(
+                           Textos.telaSelecaoVoluntariosDiasDisponiveis,
+                           style: const TextStyle(
+                             fontSize: 14,
+                             fontWeight: FontWeight.bold,
+                           ),
+                         ),
+                         Text(
+                           checkBoxModel.diasDisponiveis
+                               .replaceAll("_", " ")
+                               .replaceAll("[", " ")
+                               .replaceAll("]", " "),
+                           style: const TextStyle(fontSize: 14),
+                         ),
+                       ],
+                     ),
+                     Wrap(
+                       alignment: WrapAlignment.start,
+                       crossAxisAlignment: WrapCrossAlignment.start,
+                       children: [
+                         Text(
+                           Textos.telaSelecaoVoluntariosObservacao,
+                           style: const TextStyle(
+                             fontSize: 14,
+                             fontWeight: FontWeight.bold,
+                           ),
+                         ),
+                         Text(
+                           checkBoxModel.observacao
+                               .replaceAll("_", " ")
+                               .replaceAll("[", " ")
+                               .replaceAll("]", " "),
+                           style: const TextStyle(fontSize: 14),
+                         ),
+                       ],
+                     ),
+                   ],)
+                  ],
                 ),
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Container(
-                  margin: EdgeInsets.only(right: 10),
-                  height: 20,
-                  child: Row(
-                    children: [
-                      Text(
-                        Textos.telaSelecaoVoluntariosDiasDisponiveis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        checkBoxModel.diasDisponiveis
-                            .replaceAll("_", " ")
-                            .replaceAll("[", " ")
-                            .replaceAll("]", " "),
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ],
-                  ),
+              // Caixa de seleção à direita
+              Checkbox(
+                value: isChecked,
+                activeColor: PaletaCores.corAzulEscuro,
+                checkColor: PaletaCores.corRosaClaro,
+                side: const BorderSide(
+                  width: 2,
+                  color: PaletaCores.corAzulEscuro,
                 ),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Container(
-                  margin: EdgeInsets.only(right: 10),
-                  height: 20,
-                  child: Row(
-                    children: [
-                      Text(
-                        Textos.telaSelecaoVoluntariosObservacao,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        checkBoxModel.observacao
-                            .replaceAll("_", " ")
-                            .replaceAll("[", " ")
-                            .replaceAll("]", " "),
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ],
-                  ),
-                ),
+                onChanged: (value) {
+                  setState(() {
+                    checkBoxModel.checked = value ?? false;
+                    verificarItensSelecionados();
+                  });
+                },
               ),
             ],
           ),
-        ],
+        ),
       ),
-      value: checkBoxModel.checked,
-      side: const BorderSide(width: 2, color: PaletaCores.corAzulEscuro),
-      onChanged: (value) {
-        setState(() {
-          checkBoxModel.checked = value!;
-          verificarItensSelecionados();
-        });
-      },
-    ),
-  );
+    );
+  }
 
   verificarItensSelecionados() {
     for (var element in listaNomesVoluntariosListaReferencia) {
@@ -318,28 +329,28 @@ class _TelaSelecaoNomesVoluntariosState
           .get()
           .then(
             (querySnapshot) async {
-          if (querySnapshot.docs.isNotEmpty) {
-            for (var documentoFirebase in querySnapshot.docs) {
-              converterJsonParaObjeto(
-                documentoFirebase.id,
-                querySnapshot.size,
+              if (querySnapshot.docs.isNotEmpty) {
+                for (var documentoFirebase in querySnapshot.docs) {
+                  converterJsonParaObjeto(
+                    documentoFirebase.id,
+                    querySnapshot.size,
+                  );
+                }
+              } else {
+                setState(() {
+                  exibirWidgetCarregamento = false;
+                });
+              }
+            },
+            onError: (e) {
+              setState(() {
+                exibirWidgetCarregamento = false;
+              });
+              chamarExibirMensagemErro(
+                "Erro Buscar Voluntarios: ${e.toString()}",
               );
-            }
-          } else {
-            setState(() {
-              exibirWidgetCarregamento = false;
-            });
-          }
-        },
-        onError: (e) {
-          setState(() {
-            exibirWidgetCarregamento = false;
-          });
-          chamarExibirMensagemErro(
-            "Erro Buscar Voluntarios: ${e.toString()}",
+            },
           );
-        },
-      );
     } catch (e) {
       setState(() {
         exibirWidgetCarregamento = false;
@@ -416,10 +427,10 @@ class _TelaSelecaoNomesVoluntariosState
         .collection(nomeColecaoFireBase)
         .doc(id)
         .withConverter(
-      fromFirestore: CheckBoxModeloVoluntario.fromFirestore,
-      toFirestore:
-          (CheckBoxModeloVoluntario checkbox, _) => checkbox.toFirestore(),
-    );
+          fromFirestore: CheckBoxModeloVoluntario.fromFirestore,
+          toFirestore:
+              (CheckBoxModeloVoluntario checkbox, _) => checkbox.toFirestore(),
+        );
 
     final docSnap = await ref.get();
     final dados = docSnap.data();
@@ -456,19 +467,20 @@ class _TelaSelecaoNomesVoluntariosState
         .delete()
         .then(
           (doc) {
-        setState(() {
-          chamarTelaCarregamento();
-          realizarBuscaDadosFireBase();
-          chamarExibirMensagemSucesso();
-        });
-      },
-      onError: (e) {
-        setState(() {
-          exibirWidgetCarregamento = false;
-        });
-        chamarExibirMensagemErro("Erro Deletar: ${e.toString()}");
-      },
-    );
+            setState(() {
+              filtroDesativado = Textos.telaSelecaoVoluntariosFiltrarTodos;
+              chamarTelaCarregamento();
+              realizarBuscaDadosFireBase();
+              chamarExibirMensagemSucesso();
+            });
+          },
+          onError: (e) {
+            setState(() {
+              exibirWidgetCarregamento = false;
+            });
+            chamarExibirMensagemErro("Erro Deletar: ${e.toString()}");
+          },
+        );
   }
 
   redirecionarProximaTela() {
@@ -480,9 +492,9 @@ class _TelaSelecaoNomesVoluntariosState
   }
 
   Future<void> alertaExclusao(
-      BuildContext context,
-      CheckBoxModeloVoluntario checkbox,
-      ) async {
+    BuildContext context,
+    CheckBoxModeloVoluntario checkbox,
+  ) async {
     return showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -580,7 +592,7 @@ class _TelaSelecaoNomesVoluntariosState
                         } else {
                           return botoesIcone(
                             filtroDesativado ==
-                                Textos.telaSelecaoVoluntariosFiltrarTodos
+                                    Textos.telaSelecaoVoluntariosFiltrarTodos
                                 ? Constantes.iconeFiltroDesativado
                                 : Constantes.iconeFiltroAtivo,
                             PaletaCores.corAzulEscuro,
@@ -642,32 +654,32 @@ class _TelaSelecaoNomesVoluntariosState
                                     Card(
                                       child: SizedBox(
                                         height:
-                                        Platform.isAndroid || Platform.isIOS
-                                            ? listaNomesSelecionados
-                                            .isNotEmpty
-                                            ? alturaTela * 0.35
-                                            : alturaTela * 0.45
-                                            : listaNomesSelecionados
-                                            .isNotEmpty
-                                            ? alturaTela * 0.45
-                                            : alturaTela * 0.6,
+                                            Platform.isAndroid || Platform.isIOS
+                                                ? listaNomesSelecionados
+                                                        .isNotEmpty
+                                                    ? alturaTela * 0.35
+                                                    : alturaTela * 0.45
+                                                : listaNomesSelecionados
+                                                    .isNotEmpty
+                                                ? alturaTela * 0.45
+                                                : alturaTela * 0.6,
                                         width:
-                                        Platform.isAndroid || Platform.isIOS
-                                            ? larguraTela
-                                            : larguraTela * 0.9,
+                                            Platform.isAndroid || Platform.isIOS
+                                                ? larguraTela
+                                                : larguraTela * 0.9,
                                         child: ListView(
                                           children: [
                                             ...listaNomeCategoriasVoluntario
                                                 .entries
                                                 .map((e) {
-                                              return radioButtonFiltro(
-                                                e.key
-                                                    .toString()
-                                                    .replaceAll("(", "")
-                                                    .replaceAll(")", ""),
-                                                e.value,
-                                              );
-                                            }),
+                                                  return radioButtonFiltro(
+                                                    e.key
+                                                        .toString()
+                                                        .replaceAll("(", "")
+                                                        .replaceAll(")", ""),
+                                                    e.value,
+                                                  );
+                                                }),
                                           ],
                                         ),
                                       ),
@@ -678,9 +690,9 @@ class _TelaSelecaoNomesVoluntariosState
                                 return SizedBox(
                                   width: larguraTela,
                                   height:
-                                  Platform.isAndroid || Platform.isIOS
-                                      ? alturaTela * 0.75
-                                      : alturaTela * 0.8,
+                                      Platform.isAndroid || Platform.isIOS
+                                          ? alturaTela * 0.75
+                                          : alturaTela * 0.8,
                                   child: Column(
                                     children: [
                                       Expanded(
@@ -695,15 +707,15 @@ class _TelaSelecaoNomesVoluntariosState
                                             Textos
                                                 .telaSelecaoDescricaoSelecaoVoluntarios,
                                             style:
-                                            TextTheme.of(context).bodySmall,
+                                                TextTheme.of(context).bodySmall,
                                           ),
                                         ),
                                       ),
                                       Expanded(
                                         flex:
-                                        Platform.isAndroid || Platform.isIOS
-                                            ? 3
-                                            : 6,
+                                            Platform.isAndroid || Platform.isIOS
+                                                ? 3
+                                                : 6,
                                         child: SizedBox(
                                           width: larguraTela,
                                           height: alturaTela,
@@ -711,25 +723,25 @@ class _TelaSelecaoNomesVoluntariosState
                                             child: Card(
                                               child: SizedBox(
                                                 height:
-                                                Platform.isAndroid ||
-                                                    Platform.isIOS
-                                                    ? alturaTela * 0.45
-                                                    : alturaTela * 0.6,
+                                                    Platform.isAndroid ||
+                                                            Platform.isIOS
+                                                        ? alturaTela * 0.45
+                                                        : alturaTela * 0.6,
                                                 width:
-                                                Platform.isAndroid ||
-                                                    Platform.isIOS
-                                                    ? larguraTela
-                                                    : larguraTela * 0.9,
+                                                    Platform.isAndroid ||
+                                                            Platform.isIOS
+                                                        ? larguraTela
+                                                        : larguraTela * 0.9,
                                                 child: ListView(
                                                   children: [
                                                     ...listaNomesExibicaoFiltragram
                                                         .map(
                                                           (e) =>
-                                                          checkBoxPersonalizado(
-                                                            e,
-                                                            larguraTela,
-                                                          ),
-                                                    ),
+                                                              checkBoxPersonalizado(
+                                                                e,
+                                                                larguraTela,
+                                                              ),
+                                                        ),
                                                   ],
                                                 ),
                                               ),
@@ -741,72 +753,72 @@ class _TelaSelecaoNomesVoluntariosState
                                         flex: 1,
                                         child: Visibility(
                                           visible:
-                                          listaNomesSelecionados.isNotEmpty
-                                              ? true
-                                              : false,
+                                              listaNomesSelecionados.isNotEmpty
+                                                  ? true
+                                                  : false,
                                           child: SizedBox(
                                             width:
-                                            Platform.isAndroid ||
-                                                Platform.isIOS
-                                                ? larguraTela
-                                                : larguraTela * 0.9,
+                                                Platform.isAndroid ||
+                                                        Platform.isIOS
+                                                    ? larguraTela
+                                                    : larguraTela * 0.9,
                                             child: Card(
                                               child: SingleChildScrollView(
                                                 child: Column(
                                                   children: [
                                                     Row(
                                                       crossAxisAlignment:
-                                                      CrossAxisAlignment
-                                                          .center,
+                                                          CrossAxisAlignment
+                                                              .center,
                                                       mainAxisAlignment:
-                                                      MainAxisAlignment
-                                                          .center,
+                                                          MainAxisAlignment
+                                                              .center,
                                                       children: [
                                                         Text(
                                                           textAlign:
-                                                          TextAlign.center,
+                                                              TextAlign.center,
                                                           Textos
                                                               .telaSelecaoDescricaoVoluntarioNomesSelecionadosQuantidade,
                                                           style:
-                                                          TextTheme.of(
-                                                            context,
-                                                          ).bodySmall,
+                                                              TextTheme.of(
+                                                                context,
+                                                              ).bodySmall,
                                                         ),
                                                         Text(
                                                           textAlign:
-                                                          TextAlign.center,
+                                                              TextAlign.center,
                                                           listaNomesSelecionados
                                                               .length
                                                               .toString(),
                                                           style:
-                                                          TextTheme.of(
-                                                            context,
-                                                          ).bodySmall,
+                                                              TextTheme.of(
+                                                                context,
+                                                              ).bodySmall,
                                                         ),
                                                       ],
                                                     ),
                                                     Wrap(
                                                       alignment:
-                                                      WrapAlignment.center,
+                                                          WrapAlignment.center,
                                                       children: [
                                                         Text(
                                                           textAlign:
-                                                          TextAlign.center,
+                                                              TextAlign.center,
                                                           Textos
                                                               .telaSelecaoDescricaoVoluntarioNomesSelecionados,
                                                           style:
-                                                          TextTheme.of(
-                                                            context,
-                                                          ).bodySmall,
+                                                              TextTheme.of(
+                                                                context,
+                                                              ).bodySmall,
                                                         ),
                                                         Text(
                                                           textAlign:
-                                                          TextAlign.center,
+                                                              TextAlign.center,
                                                           _formatarListaSelecionadosExibicao(),
                                                           style:
-                                                          TextTheme.of(
-                                                            context,
-                                                          ).bodySmall,
+                                                              TextTheme.of(
+                                                                context,
+                                                              ).bodySmall,
                                                         ),
                                                       ],
                                                     ),

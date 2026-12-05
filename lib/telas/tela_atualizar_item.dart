@@ -63,29 +63,45 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.immersiveSticky,
+      overlays: [SystemUiOverlay.bottom],
+    );
+
     uidUsuario =
         PassarPegarDados.recuperarInformacoesUsuario().entries.first.value;
-    itensRecebidosCabecalhoLinha = PassarPegarDados.recuperarItens();
+    itensRecebidosCabecalhoLinha = Map.from(PassarPegarDados.recuperarItens());
     idItem = PassarPegarDados.recuperarIdAtualizarSelecionado();
+
     itensRecebidosCabecalhoLinha.removeWhere((key, value) {
       return key.toString().contains(Constantes.editar);
     });
     itensRecebidosCabecalhoLinha.removeWhere((key, value) {
       return key.toString().contains(Constantes.excluir);
     });
-    String data = itensRecebidosCabecalhoLinha.values.elementAt(0);
-    dataSelecionada = DateFormat("dd/MM/yyyy EEEE", "pt_BR").parse(data);
 
-    dataFormatada = "${formatarData(dataSelecionada)} ";
-    horarioTroca = itensRecebidosCabecalhoLinha.values.elementAt(1);
-    if (horarioTroca.contains(Textos.widgetAjustarTrocaHorario)) {
-      exibirTrocaTurno = true;
+    if (itensRecebidosCabecalhoLinha.isNotEmpty) {
+      String data = itensRecebidosCabecalhoLinha.values.elementAt(0).toString();
+      try {
+        dataSelecionada = DateFormat("dd/MM/yyyy EEEE", "pt_BR").parse(data);
+      } catch (_) {
+        dataSelecionada = DateTime.now();
+      }
+
+      dataFormatada = "${formatarData(dataSelecionada)} ";
+      if (itensRecebidosCabecalhoLinha.length > 1) {
+        horarioTroca = itensRecebidosCabecalhoLinha.values.elementAt(1).toString();
+      }
+      if (horarioTroca.contains(Textos.widgetAjustarTrocaHorario)) {
+        exibirTrocaTurno = true;
+      }
+
+      if (data.contains("(")) {
+        departamentoData = data.split("(")[1];
+        dataFormatada = "$dataFormatada($departamentoData";
+      }
     }
 
-    if (data.contains("(")) {
-      departamentoData = data.split("(")[1];
-      dataFormatada = "$dataFormatada($departamentoData";
-    }
     carregarCampos();
   }
 
@@ -127,7 +143,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     return partesLimpa.map(_padronizarCapitalizacaoNome).join(' e ');
   }
 
-  carregarCampos() {
+  void carregarCampos() {
     setState(() {
       itensRecebidosCabecalhoLinha.forEach((key, value) {
         if (!(key.toString().contains(Constantes.dataCulto) ||
@@ -140,21 +156,32 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     });
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-    PassarPegarDados.passarDataComComplemento("");
+  Map _montarCabecalhoAtualizado() {
+    final Map atualizado = {};
+    atualizado[Constantes.dataCulto] = dataFormatada;
+    atualizado[Constantes.horarioTrabalho] = horarioTroca;
+    itemDigitado.forEach((key, value) {
+      atualizado[key.toString()] = value.toString();
+    });
+    return atualizado;
   }
 
-  redirecionarTelaCadastroNovoCampo() {
-    var dados = {};
-    PassarPegarDados.passarItens(itensRecebidosCabecalhoLinha);
+  @override
+  void dispose() {
+    PassarPegarDados.passarDataComComplemento("");
+    super.dispose();
+  }
+
+  void redirecionarTelaCadastroNovoCampo() {
+    if (!mounted) return;
+    var dados = <String, dynamic>{};
+    PassarPegarDados.passarItens(_montarCabecalhoAtualizado());
     PassarPegarDados.passarIdAtualizarSelecionado(idItem);
     dados[Constantes.rotaArgumentoNomeEscala] = widget.nomeTabela;
     dados[Constantes.rotaArgumentoIDEscalaSelecionada] =
         widget.idTabelaSelecionada;
     dados[Constantes.rotaArgumentoTipoTelaAnteriorCadastroCampoNovo] =
-        Constantes.tipoTelaAnteriorCadastroItem;
+    "atualizar_item";
     Navigator.pushReplacementNamed(
       context,
       Constantes.rotaTelaCadastroCampoNovo,
@@ -162,15 +189,16 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     );
   }
 
-  redirecionarTelaRemoverCampos() {
-    var dados = {};
-    PassarPegarDados.passarItens(itensRecebidosCabecalhoLinha);
+  void redirecionarTelaRemoverCampos() {
+    if (!mounted) return;
+    var dados = <String, dynamic>{};
+    PassarPegarDados.passarItens(_montarCabecalhoAtualizado());
     PassarPegarDados.passarIdAtualizarSelecionado(idItem);
     dados[Constantes.rotaArgumentoNomeEscala] = widget.nomeTabela;
     dados[Constantes.rotaArgumentoIDEscalaSelecionada] =
         widget.idTabelaSelecionada;
     dados[Constantes.rotaArgumentoTipoTelaAnteriorCadastroCampoNovo] =
-        Constantes.tipoTelaAnteriorCadastroItem;
+    "atualizar_item";
     Navigator.pushReplacementNamed(
       context,
       Constantes.rotaTelaRemoverCampos,
@@ -178,7 +206,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     );
   }
 
-  recuperarHorarioTroca() async {
+  Future<void> recuperarHorarioTroca() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     String horarioSemana =
         prefs.getString(Constantes.sharePreferencesAjustarHorarioSemana) ?? '';
@@ -190,11 +218,12 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     String horarioTrocaTurnoFinalSemana =
         prefs.getString(Constantes.sharePreferencesTrocaHorarioFinalSemana) ??
             '';
+    if (!mounted) return;
     if (dataFormatada.contains(Constantes.diaSabado.toLowerCase()) ||
         dataFormatada.contains(Constantes.diaDomingo.toLowerCase())) {
       setState(() {
         if (exibirTrocaTurno) {
-          horarioTroca = "$horarioFinalSemana $horarioTrocaTurnoFinalSemana";
+          horarioTroca = "$horarioFinalSemana$horarioTrocaTurnoFinalSemana";
         } else {
           horarioTroca = horarioFinalSemana;
         }
@@ -202,7 +231,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     } else {
       setState(() {
         if (exibirTrocaTurno) {
-          horarioTroca = "$horarioSemana $horarioTrocaTurnoSemana";
+          horarioTroca = "$horarioSemana$horarioTrocaTurnoSemana";
         } else {
           horarioTroca = horarioSemana;
         }
@@ -212,28 +241,29 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     formatarHorario(horarioTroca);
   }
 
-  formatarHorario(String horarioRecuperado) {
-    String horarioSemCaracteres = horarioRecuperado
+  void formatarHorario(String horarioRecuperado) {
+    final horarioSemCaracteres = horarioRecuperado
         .replaceAll(Textos.widgetAjustarHorarioInicio, "")
-        .replaceAll(" ", "");
-    DateTime conversaoHorarioPData = DateFormat(
-      "HH:mm",
-    ).parse(horarioSemCaracteres);
-    setState(() {
-      TimeOfDay conversaoDataPTimeOfDay = TimeOfDay.fromDateTime(
-        conversaoHorarioPData,
-      );
-      horarioTimePicker = conversaoDataPTimeOfDay;
-    });
+        .trim();
+    if (horarioSemCaracteres.isEmpty) return;
+
+    final primeiroHorario = horarioSemCaracteres.split(RegExp(r'\s+')).first;
+    try {
+      DateTime conversaoHorarioPData = DateFormat("HH:mm").parse(primeiroHorario);
+      setState(() {
+        horarioTimePicker = TimeOfDay.fromDateTime(conversaoHorarioPData);
+      });
+    } catch (_) {}
   }
 
-  formatarData(DateTime data) {
+  String formatarData(DateTime data) {
     String dataFormatada = DateFormat("dd/MM/yyyy EEEE", "pt_BR").format(data);
     return dataFormatada;
   }
 
-  redirecionarTelaAnterior() {
-    var dados = {};
+  void redirecionarTelaAnterior() {
+    if (!mounted) return;
+    var dados = <String, dynamic>{};
     dados[Constantes.rotaArgumentoNomeEscala] = widget.nomeTabela;
     dados[Constantes.rotaArgumentoIDEscalaSelecionada] =
         widget.idTabelaSelecionada;
@@ -244,7 +274,8 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     );
   }
 
-  verificarCarregamentoDadosConcluido() {
+  void verificarCarregamentoDadosConcluido() {
+    if (!mounted) return;
     String dados =
     PassarPegarDados.recuperarConfirmacaoSelecaoDataComplemento();
     if (dados.isEmpty) {
@@ -264,7 +295,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     }
   }
 
-  chamarAtualizarItens() {
+  void chamarAtualizarItens() {
     itemDigitado.forEach((key, value) {
       if (!(key.toString().contains(Constantes.dataCulto) ||
           key.toString().contains(Constantes.horarioTrabalho))) {
@@ -276,25 +307,26 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     atualizarItem(widget.idTabelaSelecionada);
   }
 
-  atualizarItem(String idDocumentoFirebase) async {
+  Future<void> atualizarItem(String idDocumentoFirebase) async {
     setState(() {
       exibirWidgetCarregamento = true;
     });
     try {
       var db = FirebaseFirestore.instance;
-      db
+      await db
           .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
           .collection(nomeColecaoFireBase)
           .doc(idDocumentoFirebase)
           .collection(nomeDocumentoFireBase)
           .doc(idItem)
-          .set(criarMapCompativel(itemDigitado))
-          .then((value) {
-        redirecionarTelaAnterior();
-        chamarExibirMensagemSucesso();
-      });
+          .set(criarMapCompativel(itemDigitado));
+
+      if (!mounted) return;
+      chamarExibirMensagemSucesso();
+      redirecionarTelaAnterior();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         exibirWidgetCarregamento = false;
       });
@@ -302,7 +334,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     }
   }
 
-  chamarExibirMensagemErro(String erro) {
+  void chamarExibirMensagemErro(String erro) {
     MetodosAuxiliares.exibirMensagens(
       Constantes.tipoNotificacaoErro,
       erro,
@@ -310,7 +342,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     );
   }
 
-  chamarExibirMensagemSucesso() {
+  void chamarExibirMensagemSucesso() {
     MetodosAuxiliares.exibirMensagens(
       Constantes.tipoNotificacaoSucesso,
       Textos.notificacaoSucesso,
@@ -318,7 +350,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     );
   }
 
-  criarMapCompativel(Map escala) {
+  Map<String, dynamic> criarMapCompativel(Map escala) {
     Map<String, dynamic> itemFinal = {};
     escala.forEach((key, value) {
       itemFinal[key.toString()] = value.toString();
@@ -334,7 +366,6 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
         Switch(
           inactiveThumbColor: PaletaCores.corAzulEscuro,
           value: valorBotao,
-          activeColor: PaletaCores.corAzulEscuro,
           onChanged: (bool valor) {
             setState(() {
               exibirTrocaTurno = !exibirTrocaTurno;
@@ -361,7 +392,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: corBotao),
-        borderRadius: BorderRadius.all(Radius.circular(10)),
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
       ),
       onPressed: () async {
         if (icone == Constantes.iconeMudarHorario) {
@@ -394,7 +425,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
 
   Widget botoesAcoes(String nomeBotao) => SizedBox(
     height: 40,
-    width: nomeBotao == Textos.btnOpcaoData ? 120 : 110,
+    width: nomeBotao == Textos.btnOpcaoData ? 140 : 110,
     child: FloatingActionButton(
       heroTag: nomeBotao,
       onPressed: () async {
@@ -418,12 +449,12 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
       child: Text(
         nomeBotao,
         textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.black),
+        style: const TextStyle(color: Colors.black),
       ),
     ),
   );
 
-  exibirTimePicker() async {
+  Future<void> exibirTimePicker() async {
     TimeOfDay? novoHorario = await showTimePicker(
       context: context,
       helpText:
@@ -445,7 +476,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
         );
       },
     );
-    if (novoHorario != null) {
+    if (novoHorario != null && mounted) {
       setState(() {
         horarioTimePicker = novoHorario;
         if (exibirTrocaTurno) {
@@ -460,7 +491,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     }
   }
 
-  acaoTimerPickerTrocaTurno() {
+  void acaoTimerPickerTrocaTurno() {
     contadorTimerPicker++;
     if (contadorTimerPicker == 1) {
       horarioTroca = MetodosAuxiliares.formatarHorarioAjuste(
@@ -473,12 +504,12 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
         horarioTimePicker!,
         true,
       );
-      horarioTroca = "$horarioTroca $horarioTrocaFormatado";
+      horarioTroca = "$horarioTroca$horarioTrocaFormatado";
       contadorTimerPicker = 0;
     }
   }
 
-  exibirDataPicker() {
+  void exibirDataPicker() {
     showDatePicker(
       helpText: Textos.descricaoDataPicker,
       context: context,
@@ -499,6 +530,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
         );
       },
     ).then((date) {
+      if (!mounted) return;
       setState(() {
         if (date != null) {
           dataSelecionada = date;
@@ -513,12 +545,6 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
   Widget build(BuildContext context) {
     double alturaTela = MediaQuery.of(context).size.height;
     double larguraTela = MediaQuery.of(context).size.width;
-    Timer(Duration(seconds: 2), () {
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.immersiveSticky,
-        overlays: [SystemUiOverlay.bottom],
-      );
-    });
     return Theme(
       data: estilo.estiloGeral,
       child: GestureDetector(
@@ -625,7 +651,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
                           Form(
                             key: _formKeyFormulario,
                             child: Container(
-                              padding: EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.only(bottom: 10),
                               width: larguraTela,
                               height: alturaTela * 0.47,
                               child: GridView.builder(

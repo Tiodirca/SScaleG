@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
@@ -31,10 +30,7 @@ class _SeletorCorState extends State<SeletorCor> {
   }
 
   String _colorToHex(Color color) {
-    return '#${(color.value & 0xFFFFFF)
-        .toRadixString(16)
-        .padLeft(6, '0')
-        .toUpperCase()}';
+    return '#${(color.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
   }
 
   void _abrirSeletor() {
@@ -67,9 +63,7 @@ class _SeletorCorState extends State<SeletorCor> {
                   corSelecionada = corTemporaria;
                 });
 
-                widget.onColorSelected(
-                  _colorToHex(corSelecionada),
-                );
+                widget.onColorSelected(_colorToHex(corSelecionada));
 
                 Navigator.pop(context);
               },
@@ -89,37 +83,26 @@ class _SeletorCorState extends State<SeletorCor> {
       child: InkWell(
         onTap: _abrirSeletor,
         child: Container(
-          padding: const EdgeInsets.all(12),
-          child: Row(
+          padding: const EdgeInsets.all(6),
+          child: Column(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: corSelecionada,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: Colors.black12),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Cor selecionada',
-                      style: TextStyle(fontSize: 12),
+              Text('Cor selecionada', style: TextStyle(fontSize: 14)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 150,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: corSelecionada,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.black12),
                     ),
-                    Text(
-                      hex,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const Icon(Icons.color_lens_outlined),
+                ],
               ),
-              const Icon(Icons.color_lens_outlined),
             ],
           ),
         ),

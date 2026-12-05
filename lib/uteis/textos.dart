@@ -1,15 +1,15 @@
 class Textos {
   static String nomeApp = "SScaleG";
   static String versaoAppNumero = "2.1.0";
-  static String versaoAppDescricao = "Versão : ";
+  static String versaoAppDescricao = "Versão: ";
   static String btnCriarEscala = "Criar Escala";
   static String btnDadosUsuario = "Dados do usuário";
   static String btnCadastrar = "Cadastrar";
   static String btnCadastrarLocal = "Cadastrar Local";
   static String btnLogin = "Fazer Login";
   static String btnAvancar = "Avançar";
-  static String btnCadastrarVoluntarios = "Cadastrar Voluntario";
-  static String btnListarEscalas = "Ver lista de Escalas";
+  static String btnCadastrarVoluntarios = "Cadastrar Voluntário";
+  static String btnListarEscalas = "Ver lista de escalas";
   static String btnAdicionar = "Adicionar Item";
   static String btnRecarregar = "Recarregar";
   static String btnExcluir = "Excluir";
@@ -17,7 +17,7 @@ class Textos {
   static String btnTelaInicial = "Tela Inicial";
   static String btnBaixarPDF = "Baixar PDF";
   static String btnObservacaoAdicionar = "Adicionar Observações";
-  static String btnOpcaoData = "Opções adicional da data";
+  static String btnOpcaoData = "Opções adicionais da data";
   static String btnData = "Data";
   static String btnVerObservacao = "Ver Observação";
   static String btnSalvar = "Salvar";
@@ -28,7 +28,7 @@ class Textos {
   static String btnSalvarOpcaoData = "Salvar Data";
   static String btnVerEscalaAtual = "Escala Atual";
   static String btnAdicionarLogoImagem = "Adicionar Logo/Imagem";
-  static String btnUsarEscala = "Utilizar está escala";
+  static String btnUsarEscala = "Utilizar esta escala";
   static String btnSairConta = "Sair da Conta";
   static String btnExcluirConta = "Excluir Conta";
   static String btnAlterarSenha = "Alterar Senha";
@@ -36,275 +36,256 @@ class Textos {
   static String btnConfiguracao = "Configurações";
   static String btnFechar = "Fechar";
   static String btnReenviarEmail = "Reenviar E-mail";
-  static String btnHorarioTrocaTurno = "Horario Turno";
+  static String btnHorarioTrocaTurno = "Horário do Turno";
   static String btnContagemVoluntario = "Total por voluntário";
 
   // TELA LOGIN CADASTRO - LOGIN
   static String telaLoginUsuarioDescricao =
-      "Faça Login ou se cadastre "
-      "para poder estar utilizando o programa";
+      "Faça login ou cadastre-se para utilizar o aplicativo.";
 
   // TELA LOGIN CADASTRO E TELA DADOS USUARIO
   static String labelEmail = "E-mail";
   static String labelSenha = "Senha";
   static String labelSenhaAntiga = "Senha Antiga";
   static String labelSenhaNova = "Senha Nova";
-  static String labelEsqueciSenha = "Esqueci Senha";
+  static String labelEsqueciSenha = "Esqueci a senha";
 
-  //TELA LOGIN CADASTRO - CADASTRO
+  // TELA LOGIN CADASTRO - CADASTRO
   static String telaCadastroUsuarioTitulo = "Cadastro de usuário";
 
   // TELA DADOS USUARIO
   static String telaDadosUsuarioTitulo = "Informações de Usuário";
   static String telaDadosUsuarioDescricao =
-      "Aqui você pode visualizar as informações da conta, "
-      "bem como fazer alterações no e-mail e senha";
+      "Aqui você pode visualizar os dados da conta e alterar seu e-mail ou senha.";
   static String telaDadosUsuarioEmailAlterado =
-      "Confira sua caixa de e-mail"
-      " para confirmar alteração de Email, link enviado para o seguinte e-mail";
+      "Confira sua caixa de entrada para confirmar a alteração. Enviamos um link para:";
 
-  static String alertaExclusaoUsuario = "Deseja realmente excluir este usuário";
+  static String alertaExclusaoUsuario = "Deseja realmente excluir este usuário?";
 
-  //TELA DADOS USUARIO CONFIRMACAO AUTENTICACAO
+  // TELA DADOS USUARIO CONFIRMACAO AUTENTICACAO
   static String telaDadosUsuarioAutenticarDescricao =
-      "Digite sua senha atual para prosseguir com a ação.";
+      "Digite sua senha atual para prosseguir.";
   static String telaDadosUsuarioAutenticacaoSucesso =
-      "Autenticação feita com sucesso,"
-      "prossiga para a ação desejada";
+      "Autenticação realizada com sucesso. Prossiga para a ação desejada.";
 
   // TELA INICIAL
   static String telaInicialDescricao = "Selecione uma opção";
-  static String telaInicialEmailCadastrado = "E-mail da conta : ";
+  static String telaInicialEmailCadastrado = "E-mail da conta: ";
 
-  //WIDGET OPCOES DATA
-  static String selecaoDepartamentosTitulo = "Opções adicionais Data";
+  // WIDGET OPCOES DATA
+  static String selecaoDepartamentosTitulo = "Opções adicionais da data";
   static String descricaoSelecaoDepartamentos =
-      "Selecione qual será o departamento responsável pelo culto da data: ";
+      "Selecione o departamento responsável pelo culto nesta data:";
   static String descricaoSelecaoDepartamentosCadastro =
-      "Cadastre o nome de um departamento caso ainda não esteja cadastrado";
+      "Cadastre o nome de um departamento caso ele ainda não exista.";
   static String descricaoSelecaoDepartamentosSelecao =
-      "Selecione uma opção que irá complementar a data, "
-      "não é possível selecionar mais de uma opção";
+      "Selecione uma opção para complementar a data. Apenas uma opção pode ser selecionada.";
 
   // TELA CADASTRO LOCAIS DE TRABALHO
-  static String telaCadastroLocais = "Cadastro Locais Trabalho";
+  static String telaCadastroLocais = "Cadastro de Locais de Trabalho";
   static String telaCadastroLocaisDescricaoNomeObservacao =
-      "Utilize os campos abaixo para cadastrar"
-      " o nome do local e, caso necessário, adicionar uma observação";
+      "Preencha os campos abaixo para cadastrar o nome do local e, se necessário, adicionar uma observação.";
   static String localTrabalhoTextFieldNome = "Nome do local";
-  static String localTrabalhoHintNome = "Portaria,pulpito,altar";
+  static String localTrabalhoHintNome = "Portaria, púlpito, altar";
   static String localTrabalhoHintObservacao = "Precisa de 02 pessoas";
   static String telaCadastroLocaisDescricaoDiasNecessario =
-      "Selecione os dias em que a regra do "
-      "local de trabalho descrita no campo de observação."
-      "Será aplicada sem dias selecionados, ela valerá para todos os dias.";
+      "Selecione os dias em que a regra descrita na observação se aplica. Se nenhum dia for marcado, ela valerá para todos os dias.";
 
   // TELA SELECAO DE LOCAIS DE TRABALHO
   static String telaSelecaoLocalTitulo = "Locais de Trabalho";
   static String telaSelecaoLocalDescricao =
-      "Selecione quais "
-      "Locais cadastrados que você deseja que a escala tenha";
+      "Selecione quais locais cadastrados você deseja incluir na escala.";
   static String telaSelecaoLocalDiasObservacao =
       "Dias de aplicação da observação: ";
-  static String telaSelecaoLocalLocaisSelecionados = "Locais Selecionados : ";
+  static String telaSelecaoLocalLocaisSelecionados = "Locais selecionados: ";
 
-  //TELA ATUALIZA VOLUNTARIOS
+  // TELA ATUALIZA VOLUNTARIOS
+  static String telaAtualizarDadosLocalTrabalho = "Atualizar Dados do Local";
 
-  static String telaAtualizarDadosLocalTrabalho = "Atualizar Dados Local";
-
-  //TELA CADASTRO VOLUNTARIOS
-  static String telaCadastroVoluntarios = "Cadastro de Voluntarios";
+  // TELA CADASTRO VOLUNTARIOS
+  static String telaCadastroVoluntarios = "Cadastro de Voluntários";
   static String telaCadatroVoluntariosDescricaoDiasSemana =
-      "Selecione os dias da semana em que o voluntário não está"
-      " disponível para evitar que ele seja escalado nessas datas.";
-  static String labelTextFieldNomeVoluntario = "Nome do Voluntario";
-  static String labelTextFieldCategoriaVoluntario = "Categoria Voluntario";
-  static String labelHintCategoriaVoluntario = "Cooperador,Cooperadora,Midia";
+      "Selecione os dias da semana em que o voluntário não estará disponível para evitar que seja escalado nessas datas.";
+  static String labelTextFieldNomeVoluntario = "Nome do voluntário";
+  static String labelTextFieldCategoriaVoluntario = "Categoria do voluntário";
+  static String labelHintCategoriaVoluntario = "Cooperador, cooperadora, mídia";
   static String labelTextFieldObservacao = "Observação";
-  static String labelHintObservacaoVoluntario = "Dificuldade em escrever";
+  static String labelHintObservacaoVoluntario = "Ex.: dificuldade para escrever";
   static String telaSCadastroVoluntariosDescricao =
-      "Use o campo abaixo para "
-      "cadastrar o nome do voluntario que estará compondo a escala de trabalho";
+      "Use o campo abaixo para cadastrar o voluntário que fará parte da escala de trabalho.";
 
-  //TELA CADASTRO VOLUNTARIOS
-  static String telaAtualizarDadosVoluntarios = "Atualizar dados Voluntario";
+  // TELA ATUALIZAR VOLUNTARIOS
+  static String telaAtualizarDadosVoluntarios = "Atualizar dados do voluntário";
 
   // SELECAO VOLUNTARIOS
-  static String telaSelecaoVoluntariosTitulo = "Seleção Voluntários";
+  static String telaSelecaoVoluntariosTitulo = "Seleção de Voluntários";
   static String telaSelecaoDescricaoSelecaoVoluntarios =
-      "Selecione quais "
-      "voluntários que você deseja que a escala tenha";
+      "Selecione os voluntários que farão parte da escala.";
   static String telaSelecaoDescricaoVoluntarioNomesSelecionados =
-      "Voluntarios Selecionados : ";
+      "Voluntários selecionados: ";
   static String telaSelecaoDescricaoVoluntarioNomesSelecionadosQuantidade =
-      "Quantidade de voluntários : ";
-  static String telaSelecaoVoluntariosCategoria = "Categoria : ";
-  static String telaSelecaoVoluntariosDiasDisponiveis = "Disponibilidade : ";
-  static String telaSelecaoVoluntariosObservacao = "Observação : ";
+      "Quantidade de voluntários: ";
+  static String telaSelecaoVoluntariosCategoria = "Categoria: ";
+  static String telaSelecaoVoluntariosDiasDisponiveis = "Disponibilidade: ";
+  static String telaSelecaoVoluntariosObservacao = "Observação: ";
 
   static String telaSelecaoVoluntariosFiltroDescricao =
-      "Selecione qual categoria você "
-      "quer filtrar os voluntarios";
+      "Selecione a categoria para filtrar os voluntários.";
   static String telaSelecaoVoluntariosFiltrarTodos = "Listar todos";
 
   // TELA SELECAO DIAS SEMANA
   static String telaSelecaoDiasSemanaDescricao =
-      "Selecione os dias da semana que irão compor a escala";
+      "Selecione os dias da semana que irão compor a escala.";
   static String telaSelecaoDiasSemanaTitulo = "Seleção dos dias da semana";
 
-  //TELA SELECAO INTERVALO
+  // TELA SELECAO INTERVALO
   static String telaSelecaoInvervaloTrabalhoTitulo = "Intervalo de trabalho";
   static String telaSelecaoInvervaloTrabalhoDescricao =
-      "Selecione o intervalo de dias que irão compor sua escala";
+      "Selecione o intervalo de datas que irá compor a escala.";
   static String telaSelecaoInvervaloTrabalhoLabelPeriodoInicio =
-      "Período de Início";
-  static String telaSelecaoInvervaloTrabalhoLabelPeriodoFinal = "Período Final";
+      "Período inicial";
+  static String telaSelecaoInvervaloTrabalhoLabelPeriodoFinal = "Período final";
 
   // TELA GERAR ESCALA
   static String telaGerarEscalaDescricao =
-      "Defina o nome que a escala irá receber e caso tenha outras escalas criadas com algum dos voluntarios selecionados "
-      "anexe para que os eles não sejam escalados no mesmo dia";
-  static String telaGerarEscalaDescricaoAnexoPDF = "Anexe uma ou mais escalas em PDF para evitar "
-      "que o voluntário seja escalado no mesmo dia em que já estiver atuando em outra escala.";
+      "Defina o nome da escala. Se já houver outras escalas criadas com voluntários selecionados, anexe-as para evitar que sejam escalados no mesmo dia.";
+  static String telaGerarEscalaDescricaoAnexoPDF =
+      "Anexe uma ou mais escalas em PDF para evitar que um voluntário atue em outra escala no mesmo dia.";
+
   // TELA SELECAO TABELAS
   static String telaSelecaoEscalaTitulo = "Seleção de Escalas";
   static String telaSelecaoEscalaDescricaoDropDownTabelas =
-      "Utilize o menu abaixo para selecionar uma "
-      "Escalas para estar sendo utilizada.";
+      "Use o menu abaixo para selecionar uma escala.";
 
   // TELA ESCALA DETALHADA
-  static String telaEscalaDetalhadaTitulo = "Escalas Detalhada";
+  static String telaEscalaDetalhadaTitulo = "Escala Detalhada";
   static String telaEscalaDetalhadaDescricaoItens =
-      "Escala completa com todos os itens adicionados, arraste para os lados para ver demais campos";
+      "Escala completa com todos os itens adicionados. Arraste para os lados para ver os demais campos.";
   static String telaEscalaDetalhadaQuantiNomePesquisa =
-      "Vezes que o nome se repete : ";
-  static String telaEscalaDetalhadaLegandaToolTipOrganizarColunas = "Organizar Colunas";
-  static String telaEscalaDetalhadaLegandaToolTipPesquisaNome = "Pesquisar Nome";
+      "Vezes em que o nome aparece: ";
+  static String telaEscalaDetalhadaLegandaToolTipOrganizarColunas =
+      "Organizar colunas";
+  static String telaEscalaDetalhadaLegandaToolTipPesquisaNome =
+      "Pesquisar nome";
   static String telaEscalaDetalhadaLegandaToolTipPesquisar = "Pesquisar";
-  static String telaEscalaDetalhadaLegandaToolTipFechar = "Fechar Janela";
-
+  static String telaEscalaDetalhadaLegandaToolTipFechar = "Fechar janela";
 
   // TELA DE CADASTRO DE ITEM
-  static String telaCadastroTitulo = "Cadastro de item na Escalas";
+  static String telaCadastroTitulo = "Cadastro de item na escala";
   static String telaCadastroDescricao =
-      "Preencha os campos abaixo para adicionar "
-      "um item à lista que irá compor a escala";
+      "Preencha os campos abaixo para adicionar um item à lista da escala.";
 
   // TELA DE ATUALIZAR DE ITEM
-  static String telaAtualizarItemTitulo = "Atualizar item na Escala";
+  static String telaAtualizarItemTitulo = "Atualizar item da escala";
   static String telaAtualizarDescricao =
-      "Altere os valores que estão nos campos conforme necessário";
+      "Altere os campos conforme necessário.";
 
-  // TELA ADIONAR NOVO CAMPO
-  static String telaCadastroNovoCampoTitulo = "Cadastrar novo campo de item";
+  // TELA ADICIONAR NOVO CAMPO
+  static String telaCadastroNovoCampoTitulo = "Cadastrar novo campo";
   static String telaCadastroNovoCampoDescricao =
-      "Digite o nome que a nova coluna/campo que irá compor a escala irá receber";
+      "Digite o nome da nova coluna ou campo que irá compor a escala.";
   static String telaCadastroCampoNovolabel = "Nome do novo campo";
 
   // TELA REMOVER CAMPO
   static String telaRemoverCamposTitulo = "Remover Campos";
   static String telaRemoverCamposDescricao =
-      "Marque quais campos você deseja remover";
+      "Marque os campos que você deseja remover.";
   static String telaRemoverCamposDescricaoAlerta =
-      "Lembrando que ao remover os campos você estará removendo"
-      " o campo selecionado de todos os itens que estão nesta escala, tenha certeza desta ação";
+      "Atenção: ao remover um campo, ele será excluído de todos os itens desta escala. Tenha certeza antes de continuar.";
 
   // TELA ADICIONAR OBSERVACOES
-  static String telaObservacaoTitulo = "Adição de Observações";
+  static String telaObservacaoTitulo = "Adicionar observações";
   static String telaObservacaoCadastro =
-      "Digite a observação que você deseja adicionar";
+      "Digite a observação que você deseja adicionar.";
   static String telaObservacaoDescricaoSelecao =
-      "Selecione quais observações você deseja adicionar ao arquivo PDF, "
-      "ao selecionar/desmarcar um item ele já é adicionado/removido automaticamente";
+      "Selecione as observações que deseja incluir no PDF. Marcar ou desmarcar atualiza a seleção automaticamente.";
   static String telaObservacaoHintTextField = "Digite uma observação";
 
-  //WIDGET DEFINIR HORARIO DE INICIO SEMANA E FINAL DE SEMANA
+  // WIDGET DEFINIR HORARIO DE INICIO SEMANA E FINAL DE SEMANA
   static String widgetAjustarHorarioDescricao =
-      "Selecione qual o horário"
-      " do início da jornada de trabalho,caso seja necessario defina um horario de troca de turno";
-  static String widgetAjustarHorarioSemana = "Inicio trabalho durante semana";
+      "Defina o horário de início da jornada de trabalho e, se necessário, o horário de troca de turno.";
+  static String widgetAjustarHorarioSemana =
+      "Início do trabalho durante a semana";
   static String widgetAjustarHorarioFinalSemana =
-      "Inicio trabalho durante final de semana";
+      "Início do trabalho no fim de semana";
 
-  //WIDGET troca de turno
+  // WIDGET TROCA DE TURNO
   static String widgetAjustarTrocaHorarioSemana =
       "Troca de turno durante a semana";
   static String widgetAjustarTrocaHorarioFinalSemana =
-      "Troca de turno durante final de semana";
+      "Troca de turno no fim de semana";
 
-  static String widgetAjustarHorarioInicio = "Iniciar às : ";
-  static String widgetAjustarTrocaHorario = "trocar às : ";
+  static String widgetAjustarHorarioInicio = "Iniciar às: ";
+  static String widgetAjustarTrocaHorario = "Trocar às: ";
   static String trocaTurno = "Troca de turno";
   static String descricaoTimePickerHorarioInicial =
-      "Defina o horário de inicio do trabalho";
+      "Defina o horário de início do trabalho.";
   static String descricaoTimePickerHorarioTroca =
-      "Defina o horário que ocorrerá a troca de turno";
+      "Defina o horário da troca de turno.";
 
-  //Tela CONFIGURACAO PDF
+  // TELA CONFIGURACAO PDF
   static String telaConfiguracaoPDFTitulo = "Configurações do PDF";
   static String telaConfiguracaoPDFDescricao =
-      "Desmarque as caixas para deixar de exibir determinada coluna "
-      "no arquivo PDF, deixe marcado para exibir todas as colunas e arraste para alterar a ordem das colunas no arquivo PDF";
+      "Desmarque para ocultar uma coluna no PDF ou deixe marcado para exibir todas. Arraste para reordenar as colunas.";
   static String telaConfiguracaoPDFDescricaoCadastroTitulo =
-      "Digite o cabeçalho que o PDF irá ter";
+      "Digite o título do cabeçalho do PDF.";
   static String telaConfiguracaoPDFDescricaoSelecaoTitulo =
-      "Selecione qual cabeçalho o PDF irá ter, permitido selecionar apenas um";
+      "Selecione o cabeçalho do PDF (apenas uma opção).";
 
   // TELA CONFIGURACAO PDF ORIENTACAO PAGINA
   static String telaConfiguracaoPDFRadioButtonDescricao =
-      "Selecione qual a orientação da Pagina do PDF";
+      "Selecione a orientação da página do PDF.";
   static String telaConfiguracaoPDFRadioButtonHorizontalPDF = "Horizontal";
   static String telaConfiguracaoPDFRadioButtonVerticalPDF = "Vertical";
 
   // TELA CONFIGURACAO PDF SELECAO DE ARQUIVO DE IMAGEM
   static String telaConfiguracaoPDFAdicaoLogo =
-      "Adicione uma logo para compor o cabeçalho do arquivo PDF (Opicional)";
+      "Adicione um logotipo para o cabeçalho do PDF (opcional).";
 
-  //MENSAGENS DE ERROS
-  static String erroSemLogo = "Selecione uma imagem/logo para prosseguir";
-  static String erroCampoVazio = "Preencha este campo";
+  // MENSAGENS DE ERROS
+  static String erroSemLogo = "Selecione uma imagem ou logotipo para prosseguir.";
+  static String erroCampoVazio = "Preencha este campo.";
   static String erroListaVazia =
-      "Impossível prosseguir, pois nenhum item foi selecionado";
+      "Não é possível prosseguir, pois nenhum item foi selecionado.";
   static String erroQuantidadeSelecionadaInsuficiente =
-      "Selecione uma quantidade de itens igual ou superior a : ";
+      "Selecione uma quantidade de itens igual ou superior a: ";
   static String erroBaseDadosVazia =
-      "Não foi possível encontrar nenhuma informação na base de dados, por favor "
-      "verifique a conexão com internet ou cadastre uma informação";
+      "Não foi possível carregar os dados. Verifique sua conexão com a internet ou cadastre um novo registro.";
   static String erroAcaoBloqueada =
-      "Ação bloqueada pelo FireBase, tente novamente mais tarde";
+      "Ação bloqueada temporariamente pelo Firebase. Tente novamente mais tarde.";
 
-  //ERROS LOGIN E CADASTRO E DADOS USUARIO
+  // ERROS LOGIN E CADASTRO E DADOS USUARIO
   static String erroValidarUsuarioEmailNaoCadastrado = "E-mail não cadastrado";
-  static String erroValidarUsuarioSenhaErrada = "Senha Incorreta";
-  static String erroValidarUsuarioEmailErrado = "E-mail está incorreto";
-  static String erroValidarUsuarioEmailEmUso = "E-mail já está sendo utilizado";
+  static String erroValidarUsuarioSenhaErrada = "Senha incorreta";
+  static String erroValidarUsuarioEmailErrado = "E-mail incorreto";
+  static String erroValidarUsuarioEmailEmUso = "E-mail já está em uso";
 
-  //GERAIS
-  static String telaCarregamentoAguarde = "Aguarde Carregando";
+  // GERAIS
+  static String telaCarregamentoAguarde = "Carregando, aguarde...";
   static String descricaoDataPicker = "Selecione uma data";
-  static String descricaoDataSelecionada = "A data Selecionada foi : ";
-  static String observacaoSem = "Sem Observações";
+  static String descricaoDataSelecionada = "Data selecionada: ";
+  static String observacaoSem = "Sem observações";
   static String observacaoTitulo = "Observações";
-  static String descricaoTabelaSelecionada = "A Escalas selecionada foi : ";
+  static String descricaoTabelaSelecionada = "Escala selecionada: ";
   static String labelTextFieldCampo = "Digite um nome";
 
-  //ALERTA EXCLUSAO
+  // ALERTA EXCLUSAO
   static String tituloAlertaExclusao = "Excluir Item";
   static String descricaoAlertaExclusao =
-      "Deseja realmente excluir este item ?";
+      "Deseja realmente excluir este item?";
 
   static String tituloAlertaAlterarSenha = "Alterar Senha";
   static String descricaoAlertaAlterarSenha =
-      "Deseja realmente alterar a senha desta conta ?";
+      "Deseja realmente alterar a senha desta conta?";
 
   static String tituloAlertaAlterarEmail = "Alterar E-mail";
   static String descricaoAlertaAlterarEmail =
-      "Deseja realmente alterar para o seguinte e-mail ?";
+      "Deseja realmente alterar para este e-mail?";
 
-  //MENSAGEM DE NOTIFICACOES
-  static String notificacaoSucesso = "Sucesso ao realizar ação";
-  static String notificacaoErro = "Erro ao realizar ação";
+  // MENSAGEM DE NOTIFICACOES
+  static String notificacaoSucesso = "Ação realizada com sucesso.";
+  static String notificacaoErro = "Não foi possível concluir a ação.";
 
   static String txtRodapePDF =
-      "Quem sua mão ao arado já pois, constante precisa ser.";
+      "Quem põe a mão no arado, constante precisa ser.";
 }

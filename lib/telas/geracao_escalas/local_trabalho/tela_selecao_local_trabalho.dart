@@ -49,149 +49,158 @@ class _TelaSelecaoLocalTrabalhoState extends State<TelaSelecaoLocalTrabalho> {
   Widget checkBoxPersonalizado(
     CheckBoxModeloLocalTrabalho checkBoxModel,
     double largura,
-  ) => Card(
-    shape: OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(20)),
-      borderSide: BorderSide(
-        width: 1,
-        color:
-            checkBoxModel.checked == true
-                ? PaletaCores.corCastanho
-                : PaletaCores.corAzulCiano,
-      ),
-    ),
-    child: CheckboxListTile(
-      activeColor: PaletaCores.corAzulEscuro,
-      checkColor: PaletaCores.corRosaClaro,
-      secondary: SizedBox(
-        width: 80,
-        height: 40,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            SizedBox(
-              width: 30,
-              height: 30,
-              child: FloatingActionButton(
-                tooltip: Textos.btnExcluir,
-                heroTag: "btnExcluir ${checkBoxModel.id}",
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: Colors.red, width: 1),
-                ),
-                child: const Icon(Icons.close, size: 20),
-                onPressed: () {
-                  // chamando alerta para confirmar exclusao do item
-                  alertaExclusao(context, checkBoxModel);
-                },
-              ),
-            ),
-            SizedBox(
-              width: 30,
-              height: 30,
-              child: FloatingActionButton(
-                tooltip: Textos.btnEditar,
-                heroTag: "btnEditar ${checkBoxModel.id}",
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(color: PaletaCores.corCastanho, width: 1),
-                ),
-                child: const Icon(Icons.edit, size: 20),
-                onPressed: () {
-                  var dadosUsuario = {};
-                  dadosUsuario[Constantes
-                          .rotaArgumentoAtualizarDadosLocalTrabalho] =
-                      checkBoxModel;
-                  Navigator.pushReplacementNamed(
-                    context,
-                    Constantes.rotaTelaAtualizarDadosLocalTrabalho,
-                    arguments: dadosUsuario,
-                  );
-                },
-              ),
-            ),
-          ],
+  ) {
+    final bool isChecked = checkBoxModel.checked ?? false;
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
+        side: BorderSide(
+          width: 1,
+          color: isChecked ? PaletaCores.corCastanho : PaletaCores.corAzulCiano,
         ),
       ),
-      title: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            checkBoxModel.nome.replaceAll("_", " ").toUpperCase(),
-            style: const TextStyle(fontSize: 18),
-          ),
-          Wrap(
-            alignment: WrapAlignment.start,
-            crossAxisAlignment: WrapCrossAlignment.center,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            checkBoxModel.checked = !isChecked;
+            verificarItensSelecionados();
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Container(
-                  margin: EdgeInsets.only(right: 10),
-                  height: 20,
-                  child: Row(
-                    children: [
-                      Text(
-                        Textos.telaSelecaoLocalDiasObservacao,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    margin: EdgeInsets.all(3),
+                    width: Platform.isAndroid || Platform.isIOS ? 40: 30,
+                    height: Platform.isAndroid || Platform.isIOS ? 40: 30,
+                    child: FloatingActionButton(
+                      tooltip: Textos.btnExcluir,
+                      heroTag: "btnExcluir ${checkBoxModel.id}",
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: Colors.red, width: 1),
                       ),
-                      Text(
-                        checkBoxModel.diasLocalObservacao
-                            .replaceAll("_", " ")
-                            .replaceAll("[", " ")
-                            .replaceAll("]", " "),
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ],
+                      child: Icon(Icons.close, size: Platform.isAndroid || Platform.isIOS ? 25: 20),
+                      onPressed: () {
+                        alertaExclusao(context, checkBoxModel);
+                      },
+                    ),
                   ),
+                  Container(
+                    margin: EdgeInsets.all(3),
+                    width: Platform.isAndroid || Platform.isIOS ? 40: 30,
+                    height: Platform.isAndroid || Platform.isIOS ? 40: 30,
+                    child: FloatingActionButton(
+                      tooltip: Textos.btnEditar,
+                      heroTag: "btnEditar ${checkBoxModel.id}",
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(color: PaletaCores.corCastanho, width: 1),
+                      ),
+                      child:  Icon(Icons.edit, size: Platform.isAndroid || Platform.isIOS ? 25: 20),
+                      onPressed: () {
+                        var dadosUsuario = {};
+                        dadosUsuario[Constantes
+                            .rotaArgumentoAtualizarDadosVoluntario] =
+                            checkBoxModel;
+                        Navigator.pushReplacementNamed(
+                          context,
+                          Constantes.rotaTelaAtualizarDadosVoluntario,
+                          arguments: dadosUsuario,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      checkBoxModel.nome.replaceAll("_", " ").toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                   Wrap(
+                     spacing: 10,
+                     children: [
+                       Wrap(
+                         alignment: WrapAlignment.start,
+                         crossAxisAlignment: WrapCrossAlignment.start,
+                         children: [
+                           Text(
+                             Textos.telaSelecaoLocalDiasObservacao,
+                             style: const TextStyle(
+                               fontSize: 14,
+                               fontWeight: FontWeight.bold,
+                             ),
+                           ),
+                           Text(
+                             checkBoxModel.diasLocalObservacao
+                                 .replaceAll("_", " ")
+                                 .replaceAll("]", "")
+                                 .replaceAll("[", ""),
+                             style: const TextStyle(fontSize: 14),
+                           ),
+                         ],
+                       ),
+                       Wrap(
+                         alignment: WrapAlignment.start,
+                         crossAxisAlignment: WrapCrossAlignment.start,
+                         children: [
+                           Text(
+                             Textos.telaSelecaoVoluntariosObservacao,
+                             style: TextStyle(
+                               fontSize: 14,
+                               fontWeight: FontWeight.bold,
+                             ),
+                           ),
+                           Text(
+                             maxLines: 5,
+                             checkBoxModel.observacaoLocal
+                                 .replaceAll("_", " ")
+                                 .replaceAll("[", " ")
+                                 .replaceAll("]", " "),
+                             style: const TextStyle(fontSize: 14),
+                           ),
+                         ],
+                       ),
+                     ],
+                   )
+                  ],
                 ),
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Container(
-                  margin: EdgeInsets.only(right: 10),
-                  height: 20,
-                  child: Row(
-                    children: [
-                      Text(
-                        Textos.telaSelecaoVoluntariosObservacao,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        checkBoxModel.observacaoLocal
-                            .replaceAll("_", " ")
-                            .replaceAll("[", " ")
-                            .replaceAll("]", " "),
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ],
-                  ),
+              // Caixa de seleção à direita
+              Checkbox(
+                value: isChecked,
+                activeColor: PaletaCores.corAzulEscuro,
+                checkColor: PaletaCores.corRosaClaro,
+                side: const BorderSide(
+                  width: 2,
+                  color: PaletaCores.corAzulEscuro,
                 ),
+                onChanged: (value) {
+                  setState(() {
+                    checkBoxModel.checked = value ?? false;
+                    verificarItensSelecionados();
+                  });
+                },
               ),
             ],
           ),
-        ],
+        ),
       ),
-
-      value: checkBoxModel.checked,
-
-      side: const BorderSide(width: 2, color: PaletaCores.corAzulEscuro),
-      onChanged: (value) {
-        setState(() {
-          // verificando se o balor
-          checkBoxModel.checked = value!;
-          verificarItensSelecionados();
-        });
-      },
-    ),
-  );
+    );
+  }
 
   // metodo para verificar se o item foi selecionado
   // para adicionar na lista de itens selecionados
@@ -426,7 +435,7 @@ class _TelaSelecaoLocalTrabalhoState extends State<TelaSelecaoLocalTrabalho> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (exibirWidgetCarregamento) {
-              return TelaCarregamento(status: Textos.telaCarregamentoAguarde,);
+              return TelaCarregamento(status: Textos.telaCarregamentoAguarde);
             } else {
               return Scaffold(
                 appBar: AppBar(
