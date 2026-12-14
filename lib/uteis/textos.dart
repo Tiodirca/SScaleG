@@ -132,6 +132,7 @@ class Textos {
   static String telaSelecaoVoluntariosFiltroDescricao =
       "Selecione a categoria para filtrar os voluntários.";
   static String telaSelecaoVoluntariosFiltrarTodos = "Listar todos";
+  static String telaSelecaoVoluntariosCopiarLista = "Copiar Lista";
 
   // TELA SELECAO DIAS SEMANA
   static String telaSelecaoDiasSemanaDescricao =

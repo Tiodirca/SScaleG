@@ -92,6 +92,49 @@ class _TelaSelecaoNomesVoluntariosState
         .join(', ');
   }
 
+  String _limparTextoParaCopia(String texto) {
+    return texto
+        .replaceAll('_', ' ')
+        .replaceAll('[', '')
+        .replaceAll(']', '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  Future<void> _copiarListaFiltrada() async {
+    if (listaNomesExibicaoFiltragram.isEmpty) {
+      MetodosAuxiliares.exibirMensagens(
+        Constantes.tipoNotificacaoErro,
+        Textos.erroListaVazia,
+        context,
+      );
+      return;
+    }
+
+    final String conteudo = [
+      'LISTA DE VOLUNTÁRIOS (${listaNomesExibicaoFiltragram.length})',
+      '',
+      ...listaNomesExibicaoFiltragram.map((voluntario) {
+        final String nome = _padronizarNomeCompleto(voluntario.texto);
+        final String disponibilidade = _limparTextoParaCopia(
+          voluntario.diasDisponiveis,
+        );
+        final String observacao = _limparTextoParaCopia(voluntario.observacao);
+
+        return [
+          '• $nome',
+          '  Disponibilidade: ${disponibilidade.isEmpty ? 'Não informada' : disponibilidade}',
+          '  Observações: ${observacao.isEmpty ? 'Nenhuma' : observacao}',
+        ].join('\n');
+      }),
+    ].join('\n\n');
+
+    await Clipboard.setData(ClipboardData(text: conteudo));
+    if (!mounted) return;
+
+    chamarExibirMensagemSucesso();
+  }
+
   validarQuantidadeVoluntarios() {
     listaValidarQuantidadeVoluntarios =
         PassarPegarDados.recuperarNomesLocaisTrabalho();
@@ -104,11 +147,11 @@ class _TelaSelecaoNomesVoluntariosState
   }
 
   Widget botaoAcaoListagem(
-      CheckBoxModeloVoluntario checkbox,
-      String nomeBtn,
-      IconData icone,
-      Color cor,
-      ) => Container(
+    CheckBoxModeloVoluntario checkbox,
+    String nomeBtn,
+    IconData icone,
+    Color cor,
+  ) => Container(
     margin: EdgeInsets.all(3),
     width: Platform.isAndroid || Platform.isIOS ? 40 : 30,
     height: Platform.isAndroid || Platform.isIOS ? 40 : 30,
@@ -125,8 +168,7 @@ class _TelaSelecaoNomesVoluntariosState
           alertaExclusao(context, checkbox);
         } else {
           var dadosUsuario = {};
-          dadosUsuario[Constantes
-              .rotaArgumentoAtualizarDadosVoluntario] =
+          dadosUsuario[Constantes.rotaArgumentoAtualizarDadosVoluntario] =
               checkbox;
           Navigator.pushReplacementNamed(
             context,
@@ -215,70 +257,71 @@ class _TelaSelecaoNomesVoluntariosState
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                   Wrap(
-                     spacing: 10,
-                     children: [
-                     Wrap(
-                       alignment: WrapAlignment.start,
-                       crossAxisAlignment: WrapCrossAlignment.start,
-                       children: [
-                         Text(
-                           Textos.telaSelecaoVoluntariosCategoria,
-                           style: const TextStyle(
-                             fontSize: 14,
-                             fontWeight: FontWeight.bold,
-                           ),
-                         ),
-                         Text(
-                           checkBoxModel.categoriaVoluntario.replaceAll(
-                             "_",
-                             " ",
-                           ),
-                           style: const TextStyle(fontSize: 14),
-                         ),
-                       ],
-                     ),
-                     Wrap(
-                       alignment: WrapAlignment.start,
-                       crossAxisAlignment: WrapCrossAlignment.start,
-                       children: [
-                         Text(
-                           Textos.telaSelecaoVoluntariosDiasDisponiveis,
-                           style: const TextStyle(
-                             fontSize: 14,
-                             fontWeight: FontWeight.bold,
-                           ),
-                         ),
-                         Text(
-                           checkBoxModel.diasDisponiveis
-                               .replaceAll("_", " ")
-                               .replaceAll("[", " ")
-                               .replaceAll("]", " "),
-                           style: const TextStyle(fontSize: 14),
-                         ),
-                       ],
-                     ),
-                     Wrap(
-                       alignment: WrapAlignment.start,
-                       crossAxisAlignment: WrapCrossAlignment.start,
-                       children: [
-                         Text(
-                           Textos.telaSelecaoVoluntariosObservacao,
-                           style: const TextStyle(
-                             fontSize: 14,
-                             fontWeight: FontWeight.bold,
-                           ),
-                         ),
-                         Text(
-                           checkBoxModel.observacao
-                               .replaceAll("_", " ")
-                               .replaceAll("[", " ")
-                               .replaceAll("]", " "),
-                           style: const TextStyle(fontSize: 14),
-                         ),
-                       ],
-                     ),
-                   ],)
+                    Wrap(
+                      spacing: 10,
+                      children: [
+                        Wrap(
+                          alignment: WrapAlignment.start,
+                          crossAxisAlignment: WrapCrossAlignment.start,
+                          children: [
+                            Text(
+                              Textos.telaSelecaoVoluntariosCategoria,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              checkBoxModel.categoriaVoluntario.replaceAll(
+                                "_",
+                                " ",
+                              ),
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          alignment: WrapAlignment.start,
+                          crossAxisAlignment: WrapCrossAlignment.start,
+                          children: [
+                            Text(
+                              Textos.telaSelecaoVoluntariosDiasDisponiveis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              checkBoxModel.diasDisponiveis
+                                  .replaceAll("_", " ")
+                                  .replaceAll("[", " ")
+                                  .replaceAll("]", " "),
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          alignment: WrapAlignment.start,
+                          crossAxisAlignment: WrapCrossAlignment.start,
+                          children: [
+                            Text(
+                              Textos.telaSelecaoVoluntariosObservacao,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              checkBoxModel.observacao
+                                  .replaceAll("_", " ")
+                                  .replaceAll("[", " ")
+                                  .replaceAll("]", " "),
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -579,9 +622,13 @@ class _TelaSelecaoNomesVoluntariosState
           tooltip: legenda,
           heroTag: icone.toString(),
           onPressed: () {
-            setState(() {
-              exibirTelaFiltro = !exibirTelaFiltro;
-            });
+            if(legenda == Textos.telaSelecaoVoluntariosCopiarLista){
+              _copiarListaFiltrada();
+            }else{
+              setState(() {
+                exibirTelaFiltro = !exibirTelaFiltro;
+              });
+            }
           },
           child: Icon(icone, color: corBotao, size: 25),
         ),
@@ -612,6 +659,11 @@ class _TelaSelecaoNomesVoluntariosState
                 appBar: AppBar(
                   title: Text(Textos.telaSelecaoVoluntariosTitulo),
                   actions: [
+                    botoesIcone(
+                      Icons.copy,
+                      PaletaCores.corAzulEscuro,
+                      Textos.telaSelecaoVoluntariosCopiarLista,
+                    ),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         if (listaNomesVoluntariosListaReferencia.isEmpty) {
