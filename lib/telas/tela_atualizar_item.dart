@@ -223,7 +223,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
         dataFormatada.contains(Constantes.diaDomingo.toLowerCase())) {
       setState(() {
         if (exibirTrocaTurno) {
-          horarioTroca = "$horarioFinalSemana$horarioTrocaTurnoFinalSemana";
+          horarioTroca = "$horarioFinalSemana $horarioTrocaTurnoFinalSemana";
         } else {
           horarioTroca = horarioFinalSemana;
         }

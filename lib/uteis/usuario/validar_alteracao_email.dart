@@ -1,108 +1,58 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../constantes.dart';
 
+/// Persiste o endereço para o qual o Firebase enviou o link de confirmação.
+///
+/// O e-mail principal da conta é controlado pelo Firebase Authentication.
+/// Este campo no Firestore serve apenas para a tela mostrar/re-enviar uma
+/// solicitação pendente; ele não confirma por si só a alteração.
 class ValidarAlteracaoEmail {
   static String nomeCampoEmailAlterado =
       Constantes.fireBaseCampoUsuarioEmailAlterado;
   static String nomeColecaoUsuariosFireBase =
       Constantes.fireBaseColecaoUsuarios;
 
-  //metodo para fazer buscar a informacao gravada no bando de dados
+  static DocumentReference<Map<String, dynamic>> _documentoUsuario(
+      String uidUsuario,
+      ) {
+    return FirebaseFirestore.instance
+        .collection(nomeColecaoUsuariosFireBase)
+        .doc(uidUsuario);
+  }
+
+  /// Retorna o e-mail pendente ou uma string vazia quando não houver pedido.
   static Future<String> consultarEmailAlterado(String uidUsuario) async {
-    String emailAlteracao = "";
-    var db = FirebaseFirestore.instance;
-    try{
-      await db
-          .collection(nomeColecaoUsuariosFireBase) // passando a colecao
-          .doc(uidUsuario)
-          .get()
-          .then((event) {
-        print(event.toString());
-        //definindo que a variavel
-        // vai receber o seguinte valor
-        emailAlteracao = event
-            .data()!
-            .values
-            .toString()
-            .replaceAll("(", "")
-            .replaceAll(")", "");
-      });
-      return emailAlteracao;
-    }catch(e){
-      return emailAlteracao;
+    try {
+      final documento = await _documentoUsuario(uidUsuario).get(
+        const GetOptions(source: Source.serverAndCache),
+      );
+      final valor = documento.data()?[nomeCampoEmailAlterado];
+      return valor is String ? valor.trim() : '';
+    } catch (e, stackTrace) {
+      debugPrint('Erro ao consultar e-mail pendente: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
     }
   }
 
-  // static Future<String> validarConfirmacaoAlteracaoEmail(
-  //   String uid,
-  //   String emailAlteracao,
-  // ) async {
-  //   String retorno = "";
-  //   SharedPreferences prefs = await SharedPreferences.getInstance();
-  //   //recuperando senha do usuario gravada ao
-  //   // fazer login,cadastro ou alteracao da senha
-  //   String senhaUsuario = prefs.getString(Constantes.infoUsuarioSenha) ?? '';
-  //   //fazendo autenticacao do usuario usando o email puxado do banco de dados para verificar
-  //   // se houve confirmacao de alteracao de email
-  //   AuthCredential credencial = EmailAuthProvider.credential(
-  //     email: emailAlteracao,
-  //     password: senhaUsuario,
-  //   );
-  //   try {
-  //     //vazendo login utilizando as informacoes passadas no credencial
-  //      FirebaseAuth.instance
-  //         .signInWithCredential(credencial)
-  //         .then(
-  //           (value) async {
-  //             // caso a autenticacao seja VERDADEIRA sera feito
-  //             // a atualizacao no banco de dados e redicionamento de tela
-  //             print("fdsfsdf");
-  //             // retorno = await gravarEmailAlteradoBancoDados(
-  //             //   uid,
-  //             //   emailAlteracao,
-  //             // );
-  //             // gravarEmailAlteradoBancoDados(uid, emailAlteracao);
-  //           },
-  //           onError: (e) {
-  //             retorno = Constantes.statusEmailNaoAlterado;
-  //             debugPrint("o mesmo");
-  //           },
-  //         );
-  //   } on FirebaseAuthException {
-  //     retorno = Constantes.statusEmailNaoAlterado;
-  //     debugPrint("Email mesmo");
-  //   }
-  //   return retorno;
-  // }
-  //
-  // static Future<String> gravarEmailAlteradoBancoDados(
-  //   String uid,
-  //   String emailAlteracao,
-  // ) async {
-  //   String retornoAlteracao = "";
-  //   try {
-  //     // instanciando Firebase
-  //     var db = FirebaseFirestore.instance;
-  //     await db
-  //         .collection(nomeColecaoUsuariosFireBase)
-  //         .doc(uid)
-  //         // sera setado vazio no banco de dados
-  //         .set({nomeCampoEmailAlterado: ""})
-  //         .then(
-  //           (value) {
-  //             retornoAlteracao = Constantes.statusEmailAlterado;
-  //             print("GRA : $retornoAlteracao");
-  //           },
-  //           onError: (e) {
-  //             retornoAlteracao = Constantes.statusEmailNaoAlterado;
-  //             debugPrint(e.toString());
-  //           },
-  //         );
-  //   } catch (e) {
-  //     retornoAlteracao = Constantes.statusEmailNaoAlterado;
-  //     debugPrint(e.toString());
-  //   }
-  //   return retornoAlteracao;
-  // }
+  /// Registra o endereço pendente sem sobrescrever outros campos do usuário.
+  static Future<void> gravarEmailAlteradoValidacao(
+      String uidUsuario,
+      String emailPendente,
+      ) async {
+    await _documentoUsuario(uidUsuario).set(
+      {nomeCampoEmailAlterado: emailPendente.trim()},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// Limpa somente o campo de e-mail pendente, preservando o restante do doc.
+  static Future<void> limparEmailAlterado(String uidUsuario) async {
+    await _documentoUsuario(uidUsuario).set(
+      {nomeCampoEmailAlterado: ''},
+      SetOptions(merge: true),
+    );
+  }
 }

@@ -622,9 +622,9 @@ class _TelaSelecaoNomesVoluntariosState
           tooltip: legenda,
           heroTag: icone.toString(),
           onPressed: () {
-            if(legenda == Textos.telaSelecaoVoluntariosCopiarLista){
+            if (legenda == Textos.telaSelecaoVoluntariosCopiarLista) {
               _copiarListaFiltrada();
-            }else{
+            } else {
               setState(() {
                 exibirTelaFiltro = !exibirTelaFiltro;
               });
@@ -659,10 +659,18 @@ class _TelaSelecaoNomesVoluntariosState
                 appBar: AppBar(
                   title: Text(Textos.telaSelecaoVoluntariosTitulo),
                   actions: [
-                    botoesIcone(
-                      Icons.copy,
-                      PaletaCores.corAzulEscuro,
-                      Textos.telaSelecaoVoluntariosCopiarLista,
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (listaNomesVoluntariosListaReferencia.isEmpty) {
+                          return Container();
+                        } else {
+                          return botoesIcone(
+                            Icons.copy,
+                            PaletaCores.corAzulEscuro,
+                            Textos.telaSelecaoVoluntariosCopiarLista,
+                          );
+                        }
+                      },
                     ),
                     LayoutBuilder(
                       builder: (context, constraints) {

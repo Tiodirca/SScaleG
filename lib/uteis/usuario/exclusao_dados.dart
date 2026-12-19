@@ -1,10 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
 import '../constantes.dart';
 
+/// Exclusão dos dados Firestore pertencentes a um usuário.
+///
+/// O Firestore não exclui subcoleções ao excluir um documento pai. Por isso,
+/// as subcoleções conhecidas das escalas são removidas antes dos documentos
+/// das próprias escalas. As operações são aguardadas e processadas em lotes.
 class ExclusaoDados {
-
+  // Mantidos públicos para compatibilidade com outros arquivos do projeto.
   static String nomeColecaoUsuariosFireBase =
       Constantes.fireBaseColecaoUsuarios;
   static String nomeColecaoFireBaseLocal =
@@ -18,161 +23,124 @@ class ExclusaoDados {
   static String nomeColecaoFireBaseEscalas = Constantes.fireBaseColecaoEscalas;
   static String nomeColecaoFireBaseDepartamentoData =
       Constantes.fireBaseColecaoNomeDepartamentosData;
-  static String nomeDocumentoFireBaseEscalas =
-      Constantes.fireBaseDadosCadastrados;
+  static String nomeDocumentoFireBaseEscalas = Constantes.fireBaseDadosCadastrados;
 
+  static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  static Future<bool> buscarDadosDentroEscala(String uidUsuario) async {
-    bool retorno = false;
+  // Limite do Firestore: 500 operações por batch. Usamos 400 para manter folga.
+  static const int _tamanhoLote = 400;
+
+  /// Exclui todos os documentos de uma subcoleção direta do usuário.
+  /// Retorna true também quando a coleção já está vazia.
+  static Future<bool> chamarDeletarItemAItem(
+      String nomeColecao,
+      String uidUsuario,
+      ) async {
     try {
-      var db = FirebaseFirestore.instance;
-      await db
-          .collection(nomeColecaoUsuariosFireBase) // passando a colecao
+      final colecao = _db
+          .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
-          .collection(nomeColecaoFireBaseEscalas)
-          .where(Constantes.fireBaseDocumentoNomeEscalas)
-          .get()
-          .then(
-            (querySnapshot) async {
-              for (var docSnapshot in querySnapshot.docs) {
-                //deletando o CAMPO de CADA ID para poder excluir a colecao
-                db
-                    .collection(
-                      nomeColecaoUsuariosFireBase,
-                    ) // passando a colecao
-                    .doc(uidUsuario)
-                    .collection(nomeColecaoFireBaseEscalas)
-                    .doc(docSnapshot.id)
-                    .delete()
-                    .then(
-                      (value) {
-                        retorno = true;
-                      },
-                      onError: (e) {
-                        retorno = false;
-                        debugPrint("Erro Excluir: ${e.toString()}");
-                      },
-                    );
-                retorno = await excluirDadosColecaoDocumentoDentroEscala(
-                  docSnapshot.id,
-                  uidUsuario,
-                );
-              }
-              retorno = true;
-            },
-            onError: (e) {
-              retorno = false;
-              debugPrint("Erro : ${e.toString()}");
-            },
-          );
-    } catch (e) {
-      retorno = false;
-      debugPrint("Erro : ${e.toString()}");
+          .collection(nomeColecao);
+
+      await _excluirColecaoEmLotes(colecao);
+      return true;
+    } catch (e, stackTrace) {
+      debugPrint('Erro ao excluir coleção "$nomeColecao": $e');
+      debugPrintStack(stackTrace: stackTrace);
+      return false;
     }
-    return retorno;
   }
 
-  //metodo para percorrer cadas ESCALA
-  // EXCLUINDO CADA ELEMENTO DENTRO DELA
-  static Future<bool> excluirDadosColecaoDocumentoDentroEscala(
-    String idDocumentoFirebase,
-    String uidUsuario,
-  ) async {
-    int index = 0;
-    bool retornoFinalizacaoExclusao = false;
+  /// Exclui primeiro os documentos internos de cada escala e depois o pai.
+  static Future<bool> buscarDadosDentroEscala(String uidUsuario) async {
     try {
-      var db = FirebaseFirestore.instance;
-      await db
-          .collection(nomeColecaoUsuariosFireBase) // passando a colecao
+      final colecaoEscalas = _db
+          .collection(nomeColecaoUsuariosFireBase)
+          .doc(uidUsuario)
+          .collection(nomeColecaoFireBaseEscalas);
+
+      while (true) {
+        final pagina = await colecaoEscalas
+            .limit(_tamanhoLote)
+            .get(const GetOptions(source: Source.server));
+
+        if (pagina.docs.isEmpty) break;
+
+        for (final escala in pagina.docs) {
+          final dadosInternosExcluidos =
+          await excluirDadosColecaoDocumentoDentroEscala(
+            escala.id,
+            uidUsuario,
+          );
+
+          if (!dadosInternosExcluidos) return false;
+
+          await escala.reference.delete();
+        }
+      }
+
+      return true;
+    } catch (e, stackTrace) {
+      debugPrint('Erro ao excluir escalas do usuário: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      return false;
+    }
+  }
+
+  /// Mantém o método público original para não quebrar chamadas existentes.
+  static Future<bool> excluirDadosColecaoDocumentoDentroEscala(
+      String idDocumentoFirebase,
+      String uidUsuario,
+      ) async {
+    try {
+      final subcolecao = _db
+          .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
           .collection(nomeColecaoFireBaseEscalas)
           .doc(idDocumentoFirebase)
-          .collection(nomeDocumentoFireBaseEscalas)
-          .get()
-          .then(
-            (querySnapshot) {
-              // para cada iteracao do FOR excluir o
-              // item corresponde ao ID da iteracao
-              for (var docSnapshot in querySnapshot.docs) {
-                db
-                    .collection(
-                      nomeColecaoUsuariosFireBase,
-                    ) // passando a colecao
-                    .doc(uidUsuario)
-                    .collection(nomeColecaoFireBaseEscalas)
-                    .doc(idDocumentoFirebase)
-                    .collection(nomeDocumentoFireBaseEscalas)
-                    .doc(docSnapshot.id)
-                    .delete()
-                    .then(
-                      (value) {
-                        index++;
-                        if (index == querySnapshot.size) {
-                          retornoFinalizacaoExclusao = true;
-                        }
-                      },
-                      onError: (e) {
-                        retornoFinalizacaoExclusao = false;
-                        debugPrint(
-                          "Erro Excluir Item a item Tabela : ${e.toString()}",
-                        );
-                      },
-                    );
-              }
-            },
-            onError: (e) {
-              retornoFinalizacaoExclusao = false;
-              debugPrint("Erro Excluir Item a item Tabela : ${e.toString()}");
-            },
-          );
-    } catch (e) {
-      retornoFinalizacaoExclusao = false;
-      debugPrint("Erro Excluir Item a item Tabela : ${e.toString()}");
+          .collection(nomeDocumentoFireBaseEscalas);
+
+      await _excluirColecaoEmLotes(subcolecao);
+      return true;
+    } catch (e, stackTrace) {
+      debugPrint(
+        'Erro ao excluir dados internos da escala "$idDocumentoFirebase": $e',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+      return false;
     }
-    return retornoFinalizacaoExclusao;
   }
 
-  //metodo chamado na tela de dados do usuario
-  // onde vai percorrer cada item da
-  // colecao/escala excluir item a item
-  static Future<bool> chamarDeletarItemAItem(
-    String nomeColecao,
-    String uidUsuario,
-  ) async {
-    bool retorno = false;
-    var db = FirebaseFirestore.instance;
-    await db
-        .collection(nomeColecaoUsuariosFireBase)
-        .doc(uidUsuario)
-        .collection(nomeColecao)
-        .get()
-        .then(
-          (querySnapshot) {
-            //para cada iteracao do FOR excluir o
-            //item corresponde ao ID da iteracao
-            for (var docSnapshot in querySnapshot.docs) {
-              db
-                  .collection(nomeColecaoUsuariosFireBase)
-                  .doc(uidUsuario)
-                  .collection(nomeColecao)
-                  .doc(docSnapshot.id)
-                  .delete()
-                  .then(
-                    (value) {
-                      retorno = true;
-                    },
-                    onError: (e) {
-                      debugPrint("Erro Excluir Item a item : ${e.toString()}");
-                    },
-                  );
-            }
-            retorno = true;
-          },
-          onError: (e) {
-            debugPrint("Erro Excluir Item a item : ${e.toString()}");
-            retorno = false;
-          },
-        );
-    return retorno;
+  /// Exclui o documento raiz /usuarios/{uid} depois de limpar as subcoleções.
+  static Future<bool> excluirDocumentoUsuario(String uidUsuario) async {
+    try {
+      await _db.collection(nomeColecaoUsuariosFireBase).doc(uidUsuario).delete();
+      return true;
+    } catch (e, stackTrace) {
+      debugPrint('Erro ao excluir documento principal do usuário: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      return false;
+    }
+  }
+
+  static Future<void> _excluirColecaoEmLotes(
+      CollectionReference<Map<String, dynamic>> colecao,
+      ) async {
+    while (true) {
+      // Força leitura do servidor: não confirma exclusão baseada somente em cache.
+      final pagina = await colecao
+          .limit(_tamanhoLote)
+          .get(const GetOptions(source: Source.server));
+
+      if (pagina.docs.isEmpty) return;
+
+      final batch = _db.batch();
+      for (final documento in pagina.docs) {
+        batch.delete(documento.reference);
+      }
+
+      // Só busca a próxima página depois da confirmação deste lote.
+      await batch.commit();
+    }
   }
 }

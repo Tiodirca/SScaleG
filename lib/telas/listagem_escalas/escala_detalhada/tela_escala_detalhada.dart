@@ -39,9 +39,11 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
   List<String> listaObservacoesPDF = [];
   List<dynamic> cabecalhoEscala = [];
   List<dynamic> ordemColunasPersonalizada = [];
-  List listaIDDocumento = [];
+  // Mantém o ID real do Firestore associado ao mapa da linha, mesmo após
+  // ordenar a tabela. A identidade do Map evita confundir linhas com dados iguais.
+  final Map<Map, String> _idPorLinhaOrdenada = Map<Map, String>.identity();
+  List<String> listaIDDocumento = [];
   Map mapExibirCampos = {};
-  int contadorBtnFloat = 0;
   int indexSwitch = 0;
   int quantidadeRepeticaoNomePesquisa = 0;
   List<DataColumn> cabecalhoDataColumn = [];
@@ -49,7 +51,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
   String nomeReacar = "";
   bool _focoVindoDaContagem = false;
   final GlobalKey<PesquisaContagemVoluntariosState> _pesquisaContagemKey =
-      GlobalKey<PesquisaContagemVoluntariosState>();
+  GlobalKey<PesquisaContagemVoluntariosState>();
   String uidUsuario = "";
   String nomeColecaoUsuariosFireBase = Constantes.fireBaseColecaoUsuarios;
   String nomeColecaoFireBase = Constantes.fireBaseColecaoEscalas;
@@ -73,6 +75,7 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
       cabecalhoEscala.clear();
       cabecalhoDataColumn.clear();
       listaIDDocumento.clear();
+      _idPorLinhaOrdenada.clear();
     });
   }
 
@@ -93,10 +96,10 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
           (querySnapshot) async {
         if (querySnapshot.docs.isNotEmpty) {
           for (var documentoFirebase in querySnapshot.docs) {
-            listaIDDocumento.addAll([
-              recuperarIDDocumento(documentoFirebase),
-            ]);
-            listaEscalaBancoDados.addAll([documentoFirebase.data()]);
+            // O ID é guardado junto à posição do documento original.
+            // Depois, a associação por identidade acompanha a ordenação visual.
+            listaIDDocumento.add(documentoFirebase.id);
+            listaEscalaBancoDados.add(documentoFirebase.data());
           }
           if (listaEscalaBancoDados.isEmpty) {
             setState(() {
@@ -121,21 +124,6 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
         chamarExibirMensagemErro("Erro ao buscar escala : ${e.toString()}");
       },
     );
-  }
-
-  recuperarIDDocumento(var documentoFirebase) {
-    Map idDocumentoData = {};
-    String dataComHorario = "";
-    documentoFirebase.data().forEach((key, value) {
-      if (key.toString().contains(Constantes.dataCulto)) {
-        dataComHorario = "$value $dataComHorario";
-      }
-      if (key.toString().contains(Constantes.horarioTrabalho)) {
-        dataComHorario = "$dataComHorario$value";
-      }
-    });
-    idDocumentoData[documentoFirebase.id] = dataComHorario;
-    return idDocumentoData;
   }
 
   void _aplicarFiltroVoluntario(String nome, bool veioDaContagem) {
@@ -249,17 +237,34 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
     }
   }
 
-  percorrerListaRetornadaBancoDados() {
-    Map itemOrdenado = {};
-    for (var item in listaEscalaBancoDados) {
-      contadorBtnFloat++;
-      itemOrdenado = fazerOrdenacaoItemAItemMap(item);
-      listaLinhaEscalaOrdenada.add(itemOrdenado);
+  void percorrerListaRetornadaBancoDados() {
+    listaLinhaEscalaOrdenada.clear();
+    _idPorLinhaOrdenada.clear();
+
+    final List<Map> linhasOrdenadas = [];
+    final int quantidade = listaEscalaBancoDados.length;
+
+    for (int i = 0; i < quantidade; i++) {
+      final Map itemOrdenado = fazerOrdenacaoItemAItemMap(
+        listaEscalaBancoDados[i],
+      );
+      linhasOrdenadas.add(itemOrdenado);
+
+      // Cada linha recebe o ID do documento que a originou. Não usamos
+      // data/horário como chave porque podem existir registros idênticos.
+      if (i < listaIDDocumento.length) {
+        _idPorLinhaOrdenada[itemOrdenado] = listaIDDocumento[i];
+      }
     }
-    listaLinhaEscalaOrdenada = ordenarListaPelaDataEHorario(
-      listaLinhaEscalaOrdenada,
-    );
-    chamarCarregarLinhas(listaLinhaEscalaOrdenada, itemOrdenado);
+
+    listaLinhaEscalaOrdenada = ordenarListaPelaDataEHorario(linhasOrdenadas);
+
+    if (listaLinhaEscalaOrdenada.isNotEmpty) {
+      chamarCarregarLinhas(
+        listaLinhaEscalaOrdenada,
+        listaLinhaEscalaOrdenada.first as Map,
+      );
+    }
   }
 
   fazerOrdenacaoItemAItemMap(var item) {
@@ -269,13 +274,24 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
     );
   }
 
-  chamarCarregarLinhas(List listaLinhaEscalaOrdenada, Map itemOrdenado) {
-    for (var element in listaLinhaEscalaOrdenada) {
-      List<dynamic> elementos = [];
-      chamarCarregarCabecalho(itemOrdenado);
-      elementos = element.values.toList();
+  void chamarCarregarLinhas(
+      List listaLinhaEscalaOrdenada,
+      Map itemOrdenado,
+      ) {
+    chamarCarregarCabecalho(itemOrdenado);
+
+    for (final Map element in listaLinhaEscalaOrdenada) {
+      final String? idDocumento = _idPorLinhaOrdenada[element];
+      if (idDocumento == null) {
+        debugPrint(
+          '[ESCALA] Não foi possível localizar o ID do documento da linha.',
+        );
+        continue;
+      }
+
+      final List<dynamic> elementos = element.values.toList();
       elementos.addAll([Constantes.editar, Constantes.excluir]);
-      adicionarLinhasNaEscala(elementos);
+      adicionarLinhasNaEscala(elementos, idDocumento);
     }
   }
 
@@ -291,7 +307,10 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
     }
   }
 
-  adicionarLinhasNaEscala(List<dynamic> listaItem) {
+  void adicionarLinhasNaEscala(
+      List<dynamic> listaItem,
+      String idDocumento,
+      ) {
     linhasDataRow.addAll([
       DataRow(
         cells: [
@@ -306,20 +325,11 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
                   height: 35,
                   child: FloatingActionButton(
                     tooltip: Textos.btnEditar,
-                    heroTag: "${Constantes.editar}$contadorBtnFloat",
+                    heroTag: "${Constantes.editar}_$idDocumento",
                     onPressed: () {
-                      String dataComHoraItem =
-                          "${listaItem[0]} ${listaItem[1]}";
-                      for (var elemento in listaIDDocumento) {
-                        String dataComHora = elemento.values.toString();
-                        if (dataComHora.contains(dataComHoraItem)) {
-                          String idDocumento = elemento.keys
-                              .toString()
-                              .replaceAll("(", "")
-                              .replaceAll(")", "");
-                          redirecionarTelaAtualizar(listaItem, idDocumento);
-                        }
-                      }
+                      // A linha já conhece seu próprio documento. Registros
+                      // com a mesma data/horário continuam independentes.
+                      redirecionarTelaAtualizar(listaItem, idDocumento);
                     },
                     child: Icon(
                       Constantes.iconeEditar,
@@ -336,24 +346,11 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
                   height: 35,
                   child: FloatingActionButton(
                     tooltip: Textos.btnExcluir,
-                    heroTag: "${Constantes.excluir}$contadorBtnFloat",
+                    heroTag: "${Constantes.excluir}_$idDocumento",
                     onPressed: () {
-                      String dataComHoraItem =
+                      final String dataComHora =
                           "${listaItem[0]} ${listaItem[1]}";
-                      for (var elemento in listaIDDocumento) {
-                        String dataComHora = elemento.values.toString();
-                        if (dataComHora.contains(dataComHoraItem)) {
-                          String idDocumento = elemento.keys
-                              .toString()
-                              .replaceAll("(", "")
-                              .replaceAll(")", "");
-                          alertaExclusao(
-                            context,
-                            elemento.values.toString(),
-                            idDocumento,
-                          );
-                        }
-                      }
+                      alertaExclusao(context, dataComHora, idDocumento);
                     },
                     child: Icon(
                       Constantes.iconeExclusao,
@@ -418,38 +415,27 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
     }
   }
 
-  chamarDeletar(String idDocumento) async {
+  Future<void> chamarDeletar(String idDocumento) async {
     try {
-      var db = FirebaseFirestore.instance;
-      await db
+      await FirebaseFirestore.instance
           .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
           .collection(nomeColecaoFireBase)
           .doc(widget.idTabelaSelecionada)
           .collection(nomeDocumentoFireBase)
           .doc(idDocumento)
-          .delete()
-          .then(
-            (doc) {
-          setState(() {
-            linhasDataRow.clear();
-            listaLinhaEscalaOrdenada.clear();
-            realizarBuscaDadosFireBase(widget.idTabelaSelecionada);
-          });
-          chamarExibirMensagemSucesso();
-        },
-        onError: (e) {
-          setState(() {
-            exibirWidgetCarregamento = false;
-          });
-          chamarExibirMensagemErro("Erro ao Deletar : ${e.toString()}");
-        },
-      );
+          .delete();
+
+      if (!mounted) return;
+
+      chamarExibirMensagemSucesso();
+      await realizarBuscaDadosFireBase(widget.idTabelaSelecionada);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         exibirWidgetCarregamento = false;
       });
-      chamarExibirMensagemErro(e.toString());
+      chamarExibirMensagemErro("Erro ao excluir: ${e.toString()}");
     }
   }
 
@@ -576,6 +562,9 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
             TextButton(
               child: const Text('Sim', style: TextStyle(color: Colors.black)),
               onPressed: () {
+                Navigator.of(context).pop();
+                if (!mounted) return;
+
                 setState(() {
                   nomeReacar = "";
                   _focoVindoDaContagem = false;
@@ -586,7 +575,6 @@ class _TelaEscalaDetalhadaState extends State<TelaEscalaDetalhada> {
                   notificarAlteracao: false,
                 );
                 chamarDeletar(idDocumento);
-                Navigator.of(context).pop();
               },
             ),
           ],
