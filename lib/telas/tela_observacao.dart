@@ -211,7 +211,7 @@ class _TelaObservacaoState extends State<TelaObservacao> {
               child: const Text(
                 'Salvar',
                 style: TextStyle(
-                  color: PaletaCores.corAzulEscuro,
+                  color: Colors.black,
                   fontWeight: FontWeight.bold,
                 ),
               ),

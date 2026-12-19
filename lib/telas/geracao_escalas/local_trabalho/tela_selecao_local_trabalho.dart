@@ -494,7 +494,7 @@ class _TelaSelecaoLocalTrabalhoState extends State<TelaSelecaoLocalTrabalho> {
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           if (listaNomesCadastrados.isNotEmpty) {
-                            // area de exibicao de descricao e listagem de nomes
+                            // area de exibicao de descricao e listagem_escalas de nomes
                             return SizedBox(
                               width: larguraTela,
                               height: alturaTela - 160,

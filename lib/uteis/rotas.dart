@@ -10,8 +10,8 @@ import 'package:sscaleg/telas/geracao_escalas/tela_selecao_intervalo_trabalho.da
 import 'package:sscaleg/telas/geracao_escalas/voluntario/tela_atualizar_dados_voluntario.dart';
 import 'package:sscaleg/telas/geracao_escalas/voluntario/tela_cadastro_dados_voluntarios.dart';
 import 'package:sscaleg/telas/geracao_escalas/voluntario/tela_selecao_nomes_voluntarios.dart';
-import 'package:sscaleg/telas/listagem/tela_escala_detalhada.dart';
-import 'package:sscaleg/telas/listagem/tela_listagem_escala_banco_dados.dart';
+import 'package:sscaleg/telas/listagem_escalas/escala_detalhada/tela_escala_detalhada.dart';
+import 'package:sscaleg/telas/listagem_escalas/tela_listagem_escala_banco_dados.dart';
 import 'package:sscaleg/telas/tela_atualizar_item.dart';
 import 'package:sscaleg/telas/tela_cadastro_item.dart';
 import 'package:sscaleg/telas/tela_configurar_pdf_baixar.dart';

@@ -36,7 +36,6 @@ class PesquisaContagemVoluntarios extends StatefulWidget {
       PesquisaContagemVoluntariosState();
 
   /// Compara o texto de uma célula com o nome pesquisado.
-  ///
   /// Quando o nome vem da contagem, também permite localizar células que
   /// contenham somente o primeiro nome, mantendo o comportamento anterior.
   static bool correspondeNomeFoco({
@@ -44,12 +43,10 @@ class PesquisaContagemVoluntarios extends StatefulWidget {
     required String nomeBusca,
     required bool focoVindoDaContagem,
   }) {
-    final buscaNorm =
-        FormatadorNomes.normalizarTextoComparacao(nomeBusca);
+    final buscaNorm = FormatadorNomes.normalizarTextoComparacao(nomeBusca);
     if (buscaNorm.isEmpty) return false;
 
-    final celulaNorm =
-        FormatadorNomes.normalizarTextoComparacao(textoCelula);
+    final celulaNorm = FormatadorNomes.normalizarTextoComparacao(textoCelula);
     if (celulaNorm.contains(buscaNorm)) return true;
 
     if (focoVindoDaContagem) {
@@ -152,12 +149,14 @@ class PesquisaContagemVoluntariosState
         for (final nome in nomes) {
           if (FormatadorNomes.ehMarcadorSemVoluntario(nome)) continue;
 
-          final nomeFormatado =
-              FormatadorNomes.formatarPrimeiroSegundoNome(nome);
+          final nomeFormatado = FormatadorNomes.formatarPrimeiroSegundoNome(
+            nome,
+          );
           if (nomeFormatado.isEmpty || nomeFormatado == '-') continue;
 
-          final chaveNormalizada =
-              FormatadorNomes.normalizarTextoComparacao(nomeFormatado);
+          final chaveNormalizada = FormatadorNomes.normalizarTextoComparacao(
+            nomeFormatado,
+          );
           if (chaveNormalizada.isEmpty) continue;
 
           final partes = chaveNormalizada.split(' ');
@@ -181,23 +180,24 @@ class PesquisaContagemVoluntariosState
       }
     }
 
-    final Map<String, int> contagemFinal =
-        Map<String, int>.from(contagemCompostos);
-    final Map<String, String> exibicaoFinal =
-        Map<String, String>.from(exibicaoCompostos);
+    final Map<String, int> contagemFinal = Map<String, int>.from(
+      contagemCompostos,
+    );
+    final Map<String, String> exibicaoFinal = Map<String, String>.from(
+      exibicaoCompostos,
+    );
 
     for (final simplesEntry in contagemSimples.entries) {
       final primeiroNomeNorm = simplesEntry.key;
       final qtdSimples = simplesEntry.value;
 
-      final compostosMesmoPrimeiroNome = contagemCompostos.entries
-          .where((entry) => entry.key.split(' ').first == primeiroNomeNorm)
-          .toList();
+      final compostosMesmoPrimeiroNome =
+          contagemCompostos.entries
+              .where((entry) => entry.key.split(' ').first == primeiroNomeNorm)
+              .toList();
 
       if (compostosMesmoPrimeiroNome.isNotEmpty) {
-        compostosMesmoPrimeiroNome.sort(
-          (a, b) => b.value.compareTo(a.value),
-        );
+        compostosMesmoPrimeiroNome.sort((a, b) => b.value.compareTo(a.value));
         final chaveDestino = compostosMesmoPrimeiroNome.first.key;
         contagemFinal[chaveDestino] =
             (contagemFinal[chaveDestino] ?? 0) + qtdSimples;
@@ -211,20 +211,21 @@ class PesquisaContagemVoluntariosState
       }
     }
 
-    final listaOrdenada = contagemFinal.entries
-        .map((entry) => MapEntry(
-              exibicaoFinal[entry.key] ?? entry.key,
-              entry.value,
-            ))
-        .toList();
+    final listaOrdenada =
+        contagemFinal.entries
+            .map(
+              (entry) =>
+                  MapEntry(exibicaoFinal[entry.key] ?? entry.key, entry.value),
+            )
+            .toList();
 
     listaOrdenada.sort((a, b) {
       final comparacaoQuantidade = b.value.compareTo(a.value);
       if (comparacaoQuantidade != 0) return comparacaoQuantidade;
 
-      return FormatadorNomes.normalizarTextoComparacao(a.key).compareTo(
-        FormatadorNomes.normalizarTextoComparacao(b.key),
-      );
+      return FormatadorNomes.normalizarTextoComparacao(
+        a.key,
+      ).compareTo(FormatadorNomes.normalizarTextoComparacao(b.key));
     });
 
     return listaOrdenada;
@@ -255,58 +256,57 @@ class PesquisaContagemVoluntariosState
           content: SizedBox(
             width: 350,
             height: 350,
-            child: contagem.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Nenhum voluntário encontrado na escala.',
-                      style: TextStyle(color: Colors.black),
+            child:
+                contagem.isEmpty
+                    ? const Center(
+                      child: Text(
+                        'Nenhum voluntário encontrado na escala.',
+                        style: TextStyle(color: Colors.black),
+                      ),
+                    )
+                    : ListView.separated(
+                      itemCount: contagem.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final item = contagem[index];
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                          ),
+                          onTap: () {
+                            Navigator.of(dialogContext).pop();
+                            _selecionarVoluntarioDaContagem(item.key);
+                          },
+                          leading: const Icon(
+                            Icons.person_search,
+                            size: 20,
+                            color: PaletaCores.corAzulEscuro,
+                          ),
+                          title: Text(
+                            item.key,
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          trailing: Text(
+                            item.value == 1 ? '1 vez' : '${item.value} vezes',
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  )
-                : ListView.separated(
-                    itemCount: contagem.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final item = contagem[index];
-                      return ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                        ),
-                        onTap: () {
-                          Navigator.of(dialogContext).pop();
-                          _selecionarVoluntarioDaContagem(item.key);
-                        },
-                        leading: const Icon(
-                          Icons.person_search,
-                          size: 20,
-                          color: PaletaCores.corAzulEscuro,
-                        ),
-                        title: Text(
-                          item.key,
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        trailing: Text(
-                          item.value == 1 ? '1 vez' : '${item.value} vezes',
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
           ),
           actions: [
             if (contagem.isNotEmpty)
               TextButton.icon(
                 onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: textoFormatado),
-                  );
+                  await Clipboard.setData(ClipboardData(text: textoFormatado));
                   if (dialogContext.mounted) {
                     MetodosAuxiliares.exibirMensagens(
                       Constantes.tipoNotificacaoSucesso,
@@ -316,7 +316,10 @@ class PesquisaContagemVoluntariosState
                   }
                 },
                 icon: const Icon(Icons.copy, size: 18, color: Colors.black),
-                label: const Text('Copiar'),
+                label: const Text(
+                  'Copiar',
+                  style: TextStyle(color: Colors.black),
+                ),
               ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -436,10 +439,7 @@ class PesquisaContagemVoluntariosState
               ),
             ),
             if (_barraPesquisaVisivel)
-              Positioned(
-                right: 0,
-                child: Center(child: _barraPesquisa()),
-              ),
+              Positioned(right: 0, child: Center(child: _barraPesquisa())),
           ],
         ),
         if (widget.nomeEmDestaque.isNotEmpty)
@@ -451,17 +451,10 @@ class PesquisaContagemVoluntariosState
             child: Align(
               alignment: Alignment.centerRight,
               child: ActionChip(
-                avatar: const Icon(
-                  Icons.close,
-                  size: 16,
-                  color: Colors.green,
-                ),
+                avatar: const Icon(Icons.close, size: 16, color: Colors.green),
                 label: Text(
                   'Limpar destaque: ${widget.nomeEmDestaque}',
-                  style: const TextStyle(
-                    color: Colors.black,
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(color: Colors.black, fontSize: 12),
                 ),
                 side: const BorderSide(color: Colors.green),
                 backgroundColor: Colors.white,
