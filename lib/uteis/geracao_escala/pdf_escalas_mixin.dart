@@ -1,6 +1,10 @@
 part of '../../telas/geracao_escalas/tela_gerar_escala.dart';
 
 mixin _PdfEscalasMixin on _TelaComRegrasIA {
+  // Um modelo que respondeu HTTP 429 por limite diário não deve ser chamado
+  // novamente na mesma conferência, inclusive na segunda auditoria do PDF.
+  final Set<String> _modelosGeminiComQuotaEsgotadaNestaConferencia = <String>{};
+
   String _normalizarTextoComparacaoPdf(String texto) {
     return _normalizar(texto)
         .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
@@ -74,45 +78,86 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
   }
 
   int _limiteEdicaoNomePdf(String nome) {
-    // Em nomes curtos, uma aproximação pode confundir pessoas diferentes.
-    // Permitimos até 1 erro a partir de 6 letras e até 2 a partir de 8.
+    // Erros de OCR são aceitos apenas para nomes suficientemente longos.
+    // Nomes curtos não devem ser associados por semelhança.
     if (nome.length >= 8) return 2;
     if (nome.length >= 6) return 1;
     return 0;
   }
 
+  bool _tokensEncontradosEmOrdem(
+      List<String> encontrados,
+      List<String> cadastrados,
+      ) {
+    if (encontrados.isEmpty || cadastrados.isEmpty) return false;
+    var indiceCadastro = 0;
+    for (final token in encontrados) {
+      var encontrado = false;
+      while (indiceCadastro < cadastrados.length) {
+        if (cadastrados[indiceCadastro] == token) {
+          encontrado = true;
+          indiceCadastro++;
+          break;
+        }
+        indiceCadastro++;
+      }
+      if (!encontrado) return false;
+    }
+    return true;
+  }
+
   CheckBoxModeloVoluntario? _localizarVoluntarioPorNomePdf(
       String nomeEncontrado,
       ) {
-    final nomeNormalizado = _normalizarTextoComparacaoPdf(nomeEncontrado);
+    final nomeSemAnotacao = nomeEncontrado
+        .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final nomeNormalizado = _normalizarTextoComparacaoPdf(nomeSemAnotacao);
     if (nomeNormalizado.isEmpty) return null;
 
     final correspondenciaCompleta = nomeVoluntarios.where((voluntario) {
       return _normalizarTextoComparacaoPdf(voluntario.texto) ==
           nomeNormalizado;
     }).toList();
+    if (correspondenciaCompleta.length > 1) return null;
+
+    final tokensEncontrados = nomeNormalizado.split(' ');
+    final primeiroNome = tokensEncontrados.first;
+
+    // Quando o PDF traz apenas um nome, só associa se houver uma única pessoa
+    // cadastrada com esse primeiro nome. Mesmo que exista um cadastro cujo
+    // nome completo seja exatamente essa palavra, outro homônimo mais longo
+    // torna a associação ambígua.
+    if (tokensEncontrados.length == 1) {
+      final candidatosPrimeiroNome = nomeVoluntarios.where((voluntario) {
+        final nomeCadastro =
+        _normalizarTextoComparacaoPdf(voluntario.texto);
+        return nomeCadastro.split(' ').first == primeiroNome;
+      }).toList();
+      if (candidatosPrimeiroNome.length == 1) {
+        return candidatosPrimeiroNome.first;
+      }
+      if (candidatosPrimeiroNome.length > 1) {
+        debugPrint(
+          '[PDF][NOME][AMBÍGUO] "$nomeEncontrado" contém apenas o primeiro '
+              'nome, que identifica ${candidatosPrimeiroNome.length} cadastros. '
+              'Nenhum bloqueio será atribuído automaticamente.',
+        );
+        return null;
+      }
+      // Se não há primeiro nome idêntico, ainda permite uma correção OCR
+      // pequena e única, como "Benetido" -> "Benedito".
+    }
+
     if (correspondenciaCompleta.length == 1) {
       return correspondenciaCompleta.first;
     }
-    if (correspondenciaCompleta.length > 1) return null;
 
-    // Muitos PDFs exibem apenas o primeiro nome. Só aceitamos essa forma
-    // quando ele identifica um único voluntário cadastrado no aplicativo.
-    final tokensEncontrados = nomeNormalizado.split(' ');
-    final primeiroNome = tokensEncontrados.first;
-    final candidatosMesmoPrimeiroNome = nomeVoluntarios.where((voluntario) {
-      final nomeCadastrado =
-      _normalizarTextoComparacaoPdf(voluntario.texto);
-      return nomeCadastrado.split(' ').first == primeiroNome;
-    }).toList();
-    if (candidatosMesmoPrimeiroNome.length == 1) {
-      return candidatosMesmoPrimeiroNome.first;
-    }
+    // Para nomes com duas ou mais palavras, exige ao menos um sobrenome
+    // coincidente; não transforma "Gabrielly Lopes" em "Gabrielle dos Santos..."
+    // só porque o primeiro nome é parecido.
 
-    // Corrige pequenos erros de leitura/OCR (por exemplo, "Benetido" no PDF
-    // quando o cadastro contém "Benedito"). A aproximação é feita pelo
-    // primeiro nome e só é aceita se houver um único melhor resultado.
-    final sobrenomesEncontrados = tokensEncontrados.skip(1).toSet();
     final candidatosAproximados = <({
     CheckBoxModeloVoluntario voluntario,
     int distancia,
@@ -120,27 +165,42 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
     })>[];
 
     for (final voluntario in nomeVoluntarios) {
-      final nomeCadastrado =
+      final nomeCadastro =
       _normalizarTextoComparacaoPdf(voluntario.texto);
-      if (nomeCadastrado.isEmpty) continue;
-      final tokensCadastrados = nomeCadastrado.split(' ');
+      if (nomeCadastro.isEmpty) continue;
+      final tokensCadastrados = nomeCadastro.split(' ');
       final primeiroNomeCadastrado = tokensCadastrados.first;
       final limite = [
         _limiteEdicaoNomePdf(primeiroNome),
         _limiteEdicaoNomePdf(primeiroNomeCadastrado),
       ].reduce((a, b) => a < b ? a : b);
-      if (limite == 0) continue;
 
       final distancia = _distanciaEdicaoNomePdf(
         primeiroNome,
         primeiroNomeCadastrado,
       );
+      // Tolerância zero impede erro de digitação, mas deve aceitar igualdade
+      // exata. Isso permite nomes curtos como "Lucas Ismael".
       if (distancia > limite) continue;
 
+      final sobrenomesEncontrados = tokensEncontrados.skip(1).toSet();
       final sobrenomesCadastrados = tokensCadastrados.skip(1).toSet();
       final sobrenomesCoincidentes = sobrenomesEncontrados
           .intersection(sobrenomesCadastrados)
           .length;
+
+      if (tokensEncontrados.length > 1) {
+        // Com mais de uma palavra no PDF, a aproximação do primeiro nome só
+        // é segura quando pelo menos um sobrenome também coincide.
+        if (sobrenomesCoincidentes == 0) continue;
+        if (!_tokensEncontradosEmOrdem(
+          tokensEncontrados.skip(1).toList(),
+          tokensCadastrados.skip(1).toList(),
+        )) {
+          continue;
+        }
+      }
+
       candidatosAproximados.add((
       voluntario: voluntario,
       distancia: distancia,
@@ -148,11 +208,20 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
       ));
     }
 
-    if (candidatosAproximados.isEmpty) return null;
+    if (candidatosAproximados.isEmpty) {
+      debugPrint(
+        '[PDF][NOME][SEM CORRESPONDÊNCIA SEGURA] "$nomeEncontrado" não '
+            'foi associado a nenhum voluntário. O nome não gerará bloqueio '
+            'automático para outra pessoa.',
+      );
+      return null;
+    }
+
     candidatosAproximados.sort((a, b) {
-      final porDistancia = a.distancia.compareTo(b.distancia);
-      if (porDistancia != 0) return porDistancia;
-      return b.sobrenomesCoincidentes.compareTo(a.sobrenomesCoincidentes);
+      final porSobrenome =
+      b.sobrenomesCoincidentes.compareTo(a.sobrenomesCoincidentes);
+      if (porSobrenome != 0) return porSobrenome;
+      return a.distancia.compareTo(b.distancia);
     });
 
     final melhor = candidatosAproximados.first;
@@ -171,36 +240,301 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
     debugPrint(
       '[PDF][NOME][CORREÇÃO APROXIMADA] "$nomeEncontrado" foi associado '
           'ao nome cadastrado "${melhor.voluntario.texto}" '
-          '(distância de edição=${melhor.distancia}).',
+          '(distância do primeiro nome=${melhor.distancia}; '
+          'sobrenomes coincidentes=${melhor.sobrenomesCoincidentes}).',
     );
     return melhor.voluntario;
+  }
+
+  List<CheckBoxModeloVoluntario> _localizarVoluntariosPorNomePdf(
+      String nomeEncontrado,
+      ) {
+    final correspondenciaUnica =
+    _localizarVoluntarioPorNomePdf(nomeEncontrado);
+    if (correspondenciaUnica != null) return [correspondenciaUnica];
+
+    // Algumas respostas do OCR juntam duas pessoas na mesma célula, como
+    // "Felipe Henrique e Jhonatan (ensinar)". Só divide quando as duas partes
+    // conseguem ser associadas individualmente; caso contrário, não inventa
+    // nenhuma correspondência.
+    final nomeLimpo = nomeEncontrado
+        .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final partes = nomeLimpo.split(RegExp(r'\s+e\s+', caseSensitive: false));
+    if (partes.length < 2) return const [];
+
+    final encontrados = <CheckBoxModeloVoluntario>[];
+    for (final parte in partes) {
+      final voluntario = _localizarVoluntarioPorNomePdf(parte);
+      if (voluntario == null) return const [];
+      if (!encontrados.any((item) =>
+      _normalizarTextoComparacaoPdf(item.texto) ==
+          _normalizarTextoComparacaoPdf(voluntario.texto))) {
+        encontrados.add(voluntario);
+      }
+    }
+    return encontrados.length >= 2 ? encontrados : const [];
+  }
+
+  bool _primeiroNomeEstaIsoladoNoTrechoPdf({
+    required String trechoNormalizado,
+    required String primeiroNome,
+    required String nomeCadastroAtual,
+  }) {
+    const conectores = <String>{'de', 'da', 'das', 'do', 'dos', 'e'};
+    final cadastroAtual = _normalizarTextoComparacaoPdf(nomeCadastroAtual);
+
+    for (final outro in nomeVoluntarios) {
+      if (_normalizarTextoComparacaoPdf(outro.texto) == cadastroAtual) {
+        continue;
+      }
+      final tokensOutro = _normalizarTextoComparacaoPdf(outro.texto)
+          .split(' ')
+          .where((token) => token.isNotEmpty && !conectores.contains(token))
+          .toList();
+      if (tokensOutro.length < 2) continue;
+
+      // Ex.: em "Victor Gabriel", Gabriel faz parte do nome de Victor e não
+      // deve gerar também um bloqueio para um cadastro "Gabriel Franco".
+      final apareceComoSegundoNome = tokensOutro.skip(1).contains(primeiroNome);
+      final nomeDoOutroEstaNaLinha = _textoPdfContemNome(
+        trechoNormalizado,
+        '${tokensOutro[0]} $primeiroNome',
+      );
+      if (apareceComoSegundoNome && nomeDoOutroEstaNaLinha) return false;
+    }
+    return true;
   }
 
   Set<String> _nomesCadastradosMencionadosNoTrechoPdf(String trecho) {
     final trechoNormalizado = _normalizarTextoComparacaoPdf(trecho);
     final encontrados = <String>{};
+    const conectores = <String>{'de', 'da', 'das', 'do', 'dos', 'e'};
+
+    List<String> tokensSignificativos(String nome) {
+      return _normalizarTextoComparacaoPdf(nome)
+          .split(' ')
+          .where((token) => token.isNotEmpty && !conectores.contains(token))
+          .toList();
+    }
+
     for (final voluntario in nomeVoluntarios) {
       final nomeCompleto = _normalizarTextoComparacaoPdf(voluntario.texto);
       if (_textoPdfContemNome(trechoNormalizado, nomeCompleto)) {
-        encontrados.add(_normalizarTextoComparacaoPdf(voluntario.texto));
+        encontrados.add(nomeCompleto);
         continue;
       }
 
-      final primeiroNome = nomeCompleto.split(' ').first;
-      if (primeiroNome.isEmpty) continue;
-      final quantidadeMesmoPrimeiroNome =
-          nomeVoluntarios.where((outro) {
-            return _normalizarTextoComparacaoPdf(
-              outro.texto,
-            ).split(' ').first ==
-                primeiroNome;
-          }).length;
-      if (quantidadeMesmoPrimeiroNome == 1 &&
-          _textoPdfContemNome(trechoNormalizado, primeiroNome)) {
-        encontrados.add(_normalizarTextoComparacaoPdf(voluntario.texto));
+      // O PDF costuma exibir nome + primeiro sobrenome, enquanto o cadastro
+      // guarda o nome completo. Use esse par somente quando for único no roster.
+      final tokens = tokensSignificativos(voluntario.texto);
+      if (tokens.isNotEmpty) {
+        final primeiroNome = tokens.first;
+        if (tokens.length >= 2) {
+          final parVisivel = '${tokens.first} ${tokens[1]}';
+          if (_textoPdfContemNome(trechoNormalizado, parVisivel)) {
+            final candidatosComMesmoPar = nomeVoluntarios.where((outro) {
+              final tokensOutro = tokensSignificativos(outro.texto);
+              return tokensOutro.length >= 2 &&
+                  tokensOutro[0] == tokens[0] &&
+                  tokensOutro[1] == tokens[1];
+            }).toList();
+            if (candidatosComMesmoPar.length == 1) {
+              encontrados.add(nomeCompleto);
+            } else if (candidatosComMesmoPar.length > 1) {
+              debugPrint(
+                '[PDF][NOME][AMBÍGUO] "$parVisivel" aparece no PDF, mas '
+                    'identifica ${candidatosComMesmoPar.length} cadastros. '
+                    'Nenhum bloqueio será atribuído por esse par.',
+              );
+            }
+          }
+          // Se o PDF exibir somente o primeiro nome, aceita-o apenas quando
+          // ele for único no cadastro e não fizer parte do nome de outra pessoa
+          // na mesma linha (ex.: não confundir Victor Gabriel com Gabriel Franco).
+        }
+
+        final quantidadeMesmoPrimeiroNome = nomeVoluntarios.where((outro) {
+          final tokensOutro = tokensSignificativos(outro.texto);
+          return tokensOutro.isNotEmpty && tokensOutro.first == primeiroNome;
+        }).length;
+        if (quantidadeMesmoPrimeiroNome == 1 &&
+            _textoPdfContemNome(trechoNormalizado, primeiroNome) &&
+            _primeiroNomeEstaIsoladoNoTrechoPdf(
+              trechoNormalizado: trechoNormalizado,
+              primeiroNome: primeiroNome,
+              nomeCadastroAtual: voluntario.texto,
+            )) {
+          encontrados.add(nomeCompleto);
+        }
       }
     }
     return encontrados;
+  }
+
+  /// Reconstrói cada linha da tabela pelas coordenadas reais do PDF.
+  /// A extração textual pode agrupar o conteúdo por coluna; por isso, o texto
+  /// entre duas datas nem sempre corresponde a uma linha da tabela.
+  Map<String, String> _montarTrechosPorDataPdf(List<dynamic> linhas) {
+    final resultado = <String, String>{};
+    for (final linhaData in linhas) {
+      final chave = _extrairChaveDataPdf(linhaData.text);
+      if (chave == null) continue;
+
+      final limitesData = linhaData.bounds;
+      final partesDaLinha = linhas.where((linha) {
+        final limites = linha.bounds;
+        final topoComum = limitesData.top > limites.top
+            ? limitesData.top
+            : limites.top;
+        final baseComum = limitesData.bottom < limites.bottom
+            ? limitesData.bottom
+            : limites.bottom;
+        final sobreposicaoVertical = baseComum - topoComum;
+        final alturaMenor = limitesData.height < limites.height
+            ? limitesData.height
+            : limites.height;
+        final centrosProximos =
+            (limitesData.center.dy - limites.center.dy).abs() <= 4.0;
+        return centrosProximos ||
+            (alturaMenor > 0 && sobreposicaoVertical >= alturaMenor * 0.35);
+      }).toList()
+        ..sort((a, b) => a.bounds.left.compareTo(b.bounds.left));
+
+      final textoLinha = partesDaLinha
+          .map((parte) => parte.text.trim())
+          .where((parte) => parte.isNotEmpty)
+          .join(' ');
+      if (textoLinha.isNotEmpty) {
+        resultado.update(
+          chave['dia']!,
+              (atual) => '$atual $textoLinha',
+          ifAbsent: () => textoLinha,
+        );
+      }
+    }
+    for (final entrada in resultado.entries) {
+      debugPrint('[PDF][LINHA VISUAL] ${entrada.key}: ${entrada.value}');
+    }
+    return resultado;
+  }
+
+  String? _extrairTrechoDaDataPdf(
+      String textoPdf,
+      String diaChave, {
+        Map<String, String>? trechosPorData,
+      }) {
+    if (trechosPorData != null) {
+      // Não recua para um recorte textual quando a extração geométrica foi
+      // solicitada: isso poderia misturar nomes de datas diferentes.
+      return trechosPorData[diaChave];
+    }
+    final regexDatas = RegExp(
+      r'\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{1,2}-\d{1,2})\b',
+    );
+    final ocorrencias = regexDatas.allMatches(textoPdf).toList();
+    for (int indice = 0; indice < ocorrencias.length; indice++) {
+      final ocorrencia = ocorrencias[indice];
+      final chave = _extrairChaveDataPdf(ocorrencia.group(0) ?? '');
+      if (chave == null || chave['dia'] != diaChave) continue;
+      final quebraAnterior = textoPdf.lastIndexOf('\n', ocorrencia.start - 1);
+      final inicioLinha = quebraAnterior < 0 ? 0 : quebraAnterior + 1;
+      final inicioAnterior = indice > 0 ? ocorrencias[indice - 1].end : 0;
+      final inicioTrecho = inicioLinha > inicioAnterior
+          ? inicioLinha
+          : inicioAnterior;
+      final fimTrecho = indice + 1 < ocorrencias.length
+          ? ocorrencias[indice + 1].start
+          : textoPdf.length;
+      if (fimTrecho <= inicioTrecho) return null;
+      return textoPdf.substring(inicioTrecho, fimTrecho);
+    }
+    return null;
+  }
+
+  bool _nomeBrutoDoGeminiTemEvidenciaNaData({
+    required String nomeBruto,
+    required String trechoDaData,
+    required List<CheckBoxModeloVoluntario> voluntariosCorrespondentes,
+  }) {
+    final trechoNormalizado = _normalizarTextoComparacaoPdf(trechoDaData);
+    const conectores = <String>{'de', 'da', 'das', 'do', 'dos', 'e'};
+    final nomeLimpo = nomeBruto
+        .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    List<String> tokensSignificativos(String nome) {
+      return _normalizarTextoComparacaoPdf(nome)
+          .split(' ')
+          .where((token) => token.isNotEmpty && !conectores.contains(token))
+          .toList();
+    }
+
+    bool primeiroNomeIsoladoEUnico(String primeiroNome, String cadastro) {
+      final candidatosComMesmoPrimeiroNome = nomeVoluntarios.where((outro) {
+        final tokensOutro = tokensSignificativos(outro.texto);
+        return tokensOutro.isNotEmpty && tokensOutro.first == primeiroNome;
+      }).length;
+      final tokensCadastro = tokensSignificativos(cadastro);
+      return candidatosComMesmoPrimeiroNome == 1 &&
+          tokensCadastro.isNotEmpty &&
+          tokensCadastro.first == primeiroNome &&
+          _textoPdfContemNome(trechoNormalizado, primeiroNome) &&
+          _primeiroNomeEstaIsoladoNoTrechoPdf(
+            trechoNormalizado: trechoNormalizado,
+            primeiroNome: primeiroNome,
+            nomeCadastroAtual: cadastro,
+          );
+    }
+
+    // Nomes compostos em uma mesma célula (ex.: "Felipe Henrique e Jhonatan")
+    // precisam ter evidência individual e não podem depender apenas do primeiro.
+    final partes = nomeLimpo.split(RegExp(r'\s+e\s+', caseSensitive: false));
+    if (partes.length != voluntariosCorrespondentes.length) return false;
+
+    for (int indice = 0; indice < partes.length; indice++) {
+      final tokens = tokensSignificativos(partes[indice]);
+      final voluntario = voluntariosCorrespondentes[indice];
+      final cadastro = tokensSignificativos(voluntario.texto);
+      if (tokens.isEmpty || cadastro.isEmpty) return false;
+
+      final primeiroNome = tokens.first;
+      if (!_textoPdfContemNome(trechoNormalizado, primeiroNome)) return false;
+
+      if (tokens.length > 1) {
+        // Primeiro tenta a comprovação forte por nome + sobrenome visíveis.
+        final parObservado = '${tokens[0]} ${tokens[1]}';
+        if (_textoPdfContemNome(trechoNormalizado, parObservado)) {
+          if (cadastro.length < 2 ||
+              cadastro[0] != tokens[0] ||
+              cadastro[1] != tokens[1]) {
+            return false;
+          }
+          final candidatosComMesmoPar = nomeVoluntarios.where((outro) {
+            final tokensOutro = tokensSignificativos(outro.texto);
+            return tokensOutro.length >= 2 &&
+                tokensOutro[0] == tokens[0] &&
+                tokensOutro[1] == tokens[1];
+          }).length;
+          if (candidatosComMesmoPar != 1) return false;
+        } else {
+          // Alguns PDFs mostram somente o primeiro nome, embora o Gemini
+          // complete a resposta com o nome integral do cadastro. Aceite essa
+          // evidência mais curta apenas quando o primeiro nome identifica uma
+          // única pessoa e não é o segundo nome de outra pessoa na mesma linha.
+          if (!primeiroNomeIsoladoEUnico(primeiroNome, voluntario.texto)) {
+            return false;
+          }
+        }
+      } else {
+        if (!primeiroNomeIsoladoEUnico(primeiroNome, voluntario.texto)) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   Set<String> _extrairDatasPdf(String textoPdf) {
@@ -215,7 +549,10 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
     return datas;
   }
 
-  Map<String, Set<String>> _extrairBloqueiosPdfLocalmente(String textoPdf) {
+  Map<String, Set<String>> _extrairBloqueiosPdfLocalmente(
+      String textoPdf, {
+        Map<String, String>? trechosPorData,
+      }) {
     final resultado = <String, Set<String>>{};
     final regexDatas = RegExp(
       r'\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{1,2}-\d{1,2})\b',
@@ -227,8 +564,8 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
       final chaves = _extrairChaveDataPdf(ocorrencia.group(0) ?? '');
       if (chaves == null) continue;
 
-      // Inclui o início da linha da data (algumas tabelas colocam a data
-      // depois do nome/função) e todo o conteúdo até a próxima data.
+      // Usa somente a linha visual reconstruída por coordenadas quando o
+      // mapa foi fornecido. Sem uma linha comprovada, não cria bloqueio.
       final quebraAnterior = textoPdf.lastIndexOf('\n', ocorrencia.start - 1);
       final inicioLinha = quebraAnterior < 0 ? 0 : quebraAnterior + 1;
       final inicioAnterior = indice > 0 ? ocorrencias[indice - 1].end : 0;
@@ -240,7 +577,10 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
           : textoPdf.length;
       if (fimTrecho <= inicioTrecho) continue;
 
-      final trecho = textoPdf.substring(inicioTrecho, fimTrecho);
+      final trecho = trechosPorData != null
+          ? trechosPorData[chaves['dia']!]
+          : textoPdf.substring(inicioTrecho, fimTrecho);
+      if (trecho == null || trecho.trim().isEmpty) continue;
       final nomes = _nomesCadastradosMencionadosNoTrechoPdf(trecho);
       if (nomes.isEmpty) continue;
       resultado.putIfAbsent(chaves['dia']!, () => <String>{}).addAll(nomes);
@@ -252,7 +592,11 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
   void _mesclarRegistrosPdfDoGemini(
       Map<String, Set<String>> destino,
       dynamic registros, {
+        required String textoPdf,
+        required Map<String, String> trechosPorData,
         Set<String>? datasComFuncaoSemNome,
+        Set<String>? datasComNomeNaoComprovado,
+        Set<String>? nomesNaoComprovados,
       }) {
     if (registros is! List) return;
     for (final item in registros) {
@@ -260,11 +604,16 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
       final dataTexto = item['data']?.toString() ?? '';
       final chaves = _extrairChaveDataPdf(dataTexto);
       if (chaves == null) continue;
+      final diaChave = chaves['dia']!;
+      final trechoDaData = _extrairTrechoDaDataPdf(
+        textoPdf,
+        diaChave,
+        trechosPorData: trechosPorData,
+      );
 
       final nomesBrutos =
           item['nomes'] ?? item['voluntarios'] ?? item['pessoas'];
-      final nomes =
-      nomesBrutos is List
+      final nomes = nomesBrutos is List
           ? nomesBrutos.map((nome) => nome.toString()).toList()
           : nomesBrutos is String
           ? nomesBrutos.split(RegExp(r'[,;|\n]'))
@@ -272,26 +621,54 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
 
       final nomesValidados = <String>{};
       for (final nome in nomes) {
-        final voluntario = _localizarVoluntarioPorNomePdf(nome);
-        if (voluntario == null) continue;
-        nomesValidados.add(_normalizarTextoComparacaoPdf(voluntario.texto));
+        final nomeObservado = nome.toString().trim();
+        if (nomeObservado.isEmpty) continue;
+        final voluntariosCorrespondentes =
+        _localizarVoluntariosPorNomePdf(nomeObservado);
+        if (voluntariosCorrespondentes.isEmpty) {
+          nomesNaoComprovados?.add(
+            '$diaChave: $nomeObservado (sem correspondência segura no cadastro)',
+          );
+          // Repetir o OCR não resolve nomes sem correspondência no cadastro.
+          debugPrint(
+            '[PDF][NOME][NÃO COMPROVADO] "$nomeObservado" na data $diaChave '
+                'não encontrou uma correspondência segura no cadastro.',
+          );
+          continue;
+        }
+
+        final temEvidencia = trechoDaData != null &&
+            _nomeBrutoDoGeminiTemEvidenciaNaData(
+              nomeBruto: nomeObservado,
+              trechoDaData: trechoDaData,
+              voluntariosCorrespondentes: voluntariosCorrespondentes,
+            );
+        if (!temEvidencia) {
+          nomesNaoComprovados?.add('$diaChave: $nomeObservado (não aparece na linha da data)');
+          datasComNomeNaoComprovado?.add(diaChave);
+          debugPrint(
+            '[PDF][NOME][REJEITADO POR EVIDÊNCIA] "$nomeObservado" foi '
+                'sugerido pelo Gemini em $diaChave, mas não aparece na linha '
+                'correspondente do texto extraído. Nenhum bloqueio será criado.',
+          );
+          continue;
+        }
+
+        for (final voluntario in voluntariosCorrespondentes) {
+          nomesValidados.add(_normalizarTextoComparacaoPdf(voluntario.texto));
+        }
       }
 
       final funcoesBrutas =
           item['funcoes'] ?? item['locais'] ?? item['atividades'];
-      final possuiFuncao =
-      funcoesBrutas is List
-          ? funcoesBrutas.any(
-            (funcao) => funcao.toString().trim().isNotEmpty,
-      )
+      final possuiFuncao = funcoesBrutas is List
+          ? funcoesBrutas.any((funcao) => funcao.toString().trim().isNotEmpty)
           : funcoesBrutas is String && funcoesBrutas.trim().isNotEmpty;
       if (nomesValidados.isEmpty && possuiFuncao) {
-        datasComFuncaoSemNome?.add(chaves['dia']!);
+        datasComFuncaoSemNome?.add(diaChave);
       }
       if (nomesValidados.isNotEmpty) {
-        destino
-            .putIfAbsent(chaves['dia']!, () => <String>{})
-            .addAll(nomesValidados);
+        destino.putIfAbsent(diaChave, () => <String>{}).addAll(nomesValidados);
       }
     }
   }
@@ -299,6 +676,10 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
   Future<Map<String, Set<String>>> _extrairBloqueiosPdfComGemini({
     required String nomeArquivo,
     required List<int> bytesPdf,
+    required String textoPdf,
+    required Map<String, String> trechosPorData,
+    Set<String>? datasComNomeNaoComprovado,
+    Set<String>? nomesNaoComprovados,
     bool auditoriaIndependente = false,
   }) async {
     if (_geminiApiKey.trim().isEmpty) return {};
@@ -329,6 +710,10 @@ Leia cuidadosamente todas as páginas deste PDF, que contém uma escala de pesso
 Extraia somente as associações que aparecem no documento entre DATA e PESSOAS escaladas.
 A data deve estar no formato ISO YYYY-MM-DD. Para cada data, retorne todos os nomes
 que aparecem escalados naquele dia, mesmo que estejam em funções/locais diferentes.
+Nos campos "nomes", escreva o nome EXATAMENTE como está visível no PDF (por exemplo,
+"Hemillyn" ou "Gabrielle Santos"). NÃO complete o primeiro nome com sobrenomes do
+cadastro, NÃO retorne IDs internos, nomes em snake_case ou nomes que não estejam impressos.
+A associação com o cadastro será feita pelo aplicativo após validar a evidência visual.
 Não confunda data de emissão, rodapé ou data de criação com a data da escala.
 Não invente nomes, datas ou funções. Quando a data de uma linha não estiver clara,
 não crie um registro para ela.
@@ -336,9 +721,10 @@ não crie um registro para ela.
 Os voluntários cadastrados no aplicativo são:
 ${jsonEncode(nomesCadastrados)}
 
-Use os nomes cadastrados quando houver correspondência clara. Se o PDF mostrar só o
-primeiro nome e houver mais de uma pessoa cadastrada com esse primeiro nome, não escolha
-uma pessoa por suposição.
+A lista de cadastros serve somente como referência interna para o aplicativo.
+Não substitua o texto visível pelos nomes completos do cadastro. Se o PDF mostrar só o
+primeiro nome e houver mais de uma pessoa cadastrada com esse primeiro nome, transcreva
+somente o primeiro nome; o aplicativo decidirá se a associação é segura.
 
 Retorne exclusivamente JSON válido neste formato:
 {
@@ -348,8 +734,19 @@ Retorne exclusivamente JSON válido neste formato:
 }
 ''';
 
-    final modelosPdf =
+    final modelosBase =
     auditoriaIndependente ? _modelosGeminiPrecisos : _modelosGeminiRapidos;
+    final modelosPdf = modelosBase
+        .where((modelo) =>
+    !_modelosGeminiComQuotaEsgotadaNestaConferencia.contains(modelo))
+        .toList();
+    if (modelosPdf.isEmpty) {
+      debugPrint(
+        '[GEMINI][PDF] Nenhum modelo alternativo disponível nesta conferência; '
+            'os modelos já consultados atingiram a quota diária.',
+      );
+      return {};
+    }
     for (final modelo in modelosPdf) {
       try {
         await _atualizarEtapaCarregamento(
@@ -372,7 +769,7 @@ Retorne exclusivamente JSON válido neste formato:
               'parts': [
                 {
                   'text':
-                  'Você extrai dados de escalas. Seja conservador: associe cada nome somente à data e à função comprovadas visualmente no PDF. Não invente dados. Retorne apenas JSON válido.',
+                  'Você extrai dados de escalas. Copie os nomes exatamente como impressos no PDF; nunca complete com o nome integral do cadastro nem retorne IDs internos. Associe cada nome somente à data comprovada visualmente. Não invente dados. Retorne apenas JSON válido.',
                 },
               ],
             },
@@ -418,6 +815,7 @@ Retorne exclusivamente JSON válido neste formato:
           }
 
           if (response.statusCode == 429) {
+            _modelosGeminiComQuotaEsgotadaNestaConferencia.add(modelo);
             debugPrint(
               '[GEMINI][PDF] HTTP 429 em $modelo. Sem repetir o mesmo modelo; '
                   'tentando a opção alternativa, quando disponível.',
@@ -452,12 +850,18 @@ Retorne exclusivamente JSON válido neste formato:
         _mesclarRegistrosPdfDoGemini(
           bloqueios,
           resultado['registros'],
+          textoPdf: textoPdf,
+          trechosPorData: trechosPorData,
           datasComFuncaoSemNome: _datasComFuncaoSemNomeNaRespostaGemini,
+          datasComNomeNaoComprovado: datasComNomeNaoComprovado,
+          nomesNaoComprovados: nomesNaoComprovados,
         );
         _debugGemini('REGISTROS EXTRAÍDOS DO PDF PELO GEMINI - $nomeArquivo', {
           'modelo': modelo,
           'jsonRetornado': resultado,
           'bloqueiosValidadosComCadastro': bloqueios,
+          'datasComNomeNaoComprovado': datasComNomeNaoComprovado?.toList() ?? const [],
+          'nomesNaoComprovados': nomesNaoComprovados?.toList() ?? const [],
         });
         if (bloqueios.isNotEmpty) return bloqueios;
       } on TimeoutException {
@@ -510,6 +914,7 @@ Retorne exclusivamente JSON válido neste formato:
   }
 
   Future<void> _analisarEscalasPdfAnexadas() async {
+    _modelosGeminiComQuotaEsgotadaNestaConferencia.clear();
     _voluntariosJaEscaladosEmPdfPorData.clear();
     _quantidadeConflitosEncontradosNosPdfs = 0;
     if (_arquivosEscalasPdf.isEmpty) return;
@@ -523,12 +928,30 @@ Retorne exclusivamente JSON válido neste formato:
       final bytes = await _obterBytesArquivoPdf(arquivo);
       final assinatura = _assinaturaConteudoPdf(arquivo.name, bytes);
       String textoExtraido = '';
+      var trechosPorData = <String, String>{};
       try {
         final documento = PdfDocument(inputBytes: bytes);
         try {
-          textoExtraido = PdfTextExtractor(
-            documento,
-          ).extractText(layoutText: true);
+          final extrator = PdfTextExtractor(documento);
+          textoExtraido = extrator.extractText(layoutText: true);
+          // Extrai página por página: as coordenadas verticais reiniciam em
+          // cada página e não podem ser usadas para juntar linhas de páginas
+          // diferentes que por acaso ocupem a mesma posição.
+          for (int pagina = 0; pagina < documento.pages.count; pagina++) {
+            final linhasDaPagina = extrator.extractTextLines(
+              startPageIndex: pagina,
+              endPageIndex: pagina,
+            );
+            final trechosDaPagina =
+            _montarTrechosPorDataPdf(linhasDaPagina);
+            for (final entrada in trechosDaPagina.entries) {
+              trechosPorData.update(
+                entrada.key,
+                    (atual) => '$atual ${entrada.value}',
+                ifAbsent: () => entrada.value,
+              );
+            }
+          }
         } finally {
           documento.dispose();
         }
@@ -539,7 +962,10 @@ Retorne exclusivamente JSON válido neste formato:
         debugPrintStack(stackTrace: stackTrace);
       }
 
-      final bloqueiosLocais = _extrairBloqueiosPdfLocalmente(textoExtraido);
+      final bloqueiosLocais = _extrairBloqueiosPdfLocalmente(
+        textoExtraido,
+        trechosPorData: trechosPorData,
+      );
       final datasExtraidasDoTexto = _extrairDatasPdf(textoExtraido);
       final datasSemNomeNaLeituraLocal =
       datasExtraidasDoTexto
@@ -573,6 +999,8 @@ Retorne exclusivamente JSON válido neste formato:
       Map<String, Set<String>> bloqueiosGemini = {};
       Map<String, Set<String>> bloqueiosAuditoria = {};
       final datasFuncaoSemNomeGemini = <String>{};
+      final datasComNomeNaoComprovadoGemini = <String>{};
+      final nomesNaoComprovadosGemini = <String>{};
       var auditoriaIndependenteExecutada = false;
       if (precisaLeituraVisual && _geminiApiKey.trim().isNotEmpty) {
         await _atualizarEtapaCarregamento(
@@ -581,6 +1009,10 @@ Retorne exclusivamente JSON válido neste formato:
         bloqueiosGemini = await _extrairBloqueiosPdfComGemini(
           nomeArquivo: arquivo.name,
           bytesPdf: bytes,
+          textoPdf: textoExtraido,
+          trechosPorData: trechosPorData,
+          datasComNomeNaoComprovado: datasComNomeNaoComprovadoGemini,
+          nomesNaoComprovados: nomesNaoComprovadosGemini,
         );
         datasFuncaoSemNomeGemini.addAll(_datasComFuncaoSemNomeNaRespostaGemini);
         _mesclarMapasBloqueiosPdf(bloqueiosArquivo, bloqueiosGemini);
@@ -588,10 +1020,22 @@ Retorne exclusivamente JSON válido neste formato:
         // PDFs escaneados e PDFs com linhas/data sem nome recebem uma segunda
         // leitura independente. A união evita que uma leitura posterior apague
         // um nome que já foi validado na primeira.
+        final datasComNomeNaoComprovadoSemQualquerPessoaValidada =
+        datasComNomeNaoComprovadoGemini.where((data) {
+          return !(bloqueiosArquivo[data]?.isNotEmpty ?? false);
+        }).toSet();
+        final datasSemNomeLocalAindaSemPessoaValidada =
+        datasSemNomeNaLeituraLocal.where((data) {
+          return !(bloqueiosArquivo[data]?.isNotEmpty ?? false);
+        }).toSet();
         final precisaAuditoriaIndependente =
             pdfSemTexto ||
-                datasSemNomeNaLeituraLocal.isNotEmpty ||
-                bloqueiosGemini.isEmpty;
+                // A segunda chamada só é necessária para datas que continuam
+                // sem qualquer associação depois de unir a leitura local e a
+                // primeira resposta do Gemini. Uma sugestão extra rejeitada
+                // não deve disparar outra leitura se a data já foi resolvida.
+                datasSemNomeLocalAindaSemPessoaValidada.isNotEmpty ||
+                datasComNomeNaoComprovadoSemQualquerPessoaValidada.isNotEmpty;
         if (precisaAuditoriaIndependente) {
           auditoriaIndependenteExecutada = true;
           await _atualizarEtapaCarregamento(
@@ -600,6 +1044,10 @@ Retorne exclusivamente JSON válido neste formato:
           bloqueiosAuditoria = await _extrairBloqueiosPdfComGemini(
             nomeArquivo: arquivo.name,
             bytesPdf: bytes,
+            textoPdf: textoExtraido,
+            trechosPorData: trechosPorData,
+            datasComNomeNaoComprovado: datasComNomeNaoComprovadoGemini,
+            nomesNaoComprovados: nomesNaoComprovadosGemini,
             auditoriaIndependente: true,
           );
           datasFuncaoSemNomeGemini.addAll(
@@ -635,17 +1083,26 @@ Retorne exclusivamente JSON válido neste formato:
       _mesclarMapasBloqueiosPdf(bloqueiosArquivo, historico);
       _mesclarMapasBloqueiosPdf(historico, bloqueiosArquivo);
 
-      if (bloqueiosArquivo.isEmpty &&
-          (pdfSemTexto || !possuiDataCompleta || contemNomeCadastrado)) {
-        final motivo =
-        pdfSemTexto
+      if (bloqueiosArquivo.isEmpty && (pdfSemTexto || !possuiDataCompleta)) {
+        final motivo = pdfSemTexto
             ? 'O PDF parece ser digitalizado como imagem e não possui texto extraível.'
-            : !possuiDataCompleta
-            ? 'Não encontrei datas completas no formato DD/MM/AAAA ou AAAA-MM-DD.'
-            : 'Encontrei nomes cadastrados, mas não consegui associá-los com segurança às datas.';
+            : 'Não encontrei datas completas no formato DD/MM/AAAA ou AAAA-MM-DD.';
         throw FormatException(
-          'Não foi possível conferir "${arquivo.name}". $motivo '
-              'Para evitar conflito, a geração foi cancelada. Revise o PDF ou habilite uma chave Gemini válida para leitura visual.',
+          'Não foi possível ler a estrutura de "${arquivo.name}". $motivo '
+              'Revise o arquivo antes de gerar a escala.',
+        );
+      }
+
+      if (bloqueiosArquivo.isEmpty && contemNomeCadastrado) {
+        _adicionarAvisoGemini(
+          'O PDF "${arquivo.name}" contém nomes do cadastro, mas não foi possível '
+              'associá-los com segurança às datas. A geração continuará sem criar '
+              'bloqueios incertos; confira esse PDF manualmente antes de publicar a escala.',
+        );
+        debugPrint(
+          '[PDF][AVISO][SEM BLOQUEIOS] ${arquivo.name}: há nomes do cadastro '
+              'no arquivo, mas nenhum vínculo data/nome passou pela validação. '
+              'A geração continuará com aviso, sem criar bloqueios por suposição.',
         );
       }
 
@@ -656,12 +1113,18 @@ Retorne exclusivamente JSON válido neste formato:
       final datasParaRevisao = <String>{
         ...datasSemAssociacaoFinal,
         ...datasFuncaoSemNomeGemini,
+        ...datasComNomeNaoComprovadoGemini,
       };
       if (datasParaRevisao.isNotEmpty) {
         debugPrint(
           '[PDF][REVISAR] ${arquivo.name}: há funções/linhas sem nome associado nas datas '
               '${datasParaRevisao.toList()}. Confira visualmente se estão realmente vazias; '
               'o aplicativo não inventou nem atribuiu um voluntário por suposição.',
+        );
+        _adicionarAvisoGemini(
+          'No PDF "${arquivo.name}", algumas datas ainda têm nomes ou funções '
+              'sem correspondência segura (${datasParaRevisao.length} data(s)). '
+              'Os voluntários identificados foram bloqueados normalmente; confira os demais manualmente.',
         );
       }
       if (bloqueiosArquivo.isEmpty) {

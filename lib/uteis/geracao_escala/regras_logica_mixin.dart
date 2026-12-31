@@ -368,16 +368,82 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
     return _normalizar(nomeLocal).contains('reserva');
   }
 
-  /// Identifica a negação que se aplica aos dias restantes, e não ao dia
-  /// positivo mencionado antes. Ex.: "somente no domingo; nos demais dias
-  /// não escalar ninguém" mantém domingo permitido.
-  bool _negacaoRefereDiasRestantes(String textoOriginal) {
+  /// Identifica somente proibições ligadas diretamente a um dia da semana.
+  /// Uma negação sobre uma pessoa/função (ex.: "não colocar quem grava a
+  /// entrevista") não pode transformar o dia citado no complemento em dia
+  /// proibido. A lista de dias selecionada na tela continua sendo tratada
+  /// separadamente como diasPermitidos.
+  List<String> _extrairDiasProibidosExplicitamente(String textoOriginal) {
     final texto = _normalizar(textoOriginal);
-    return RegExp(
-      r'\b(demais|outros|restantes)\s+dias\b.{0,70}\b(nao|nunca)\b|'
-      r'\b(nao|nunca)\b.{0,70}\b(demais|outros|restantes)\s+dias\b|'
-      r'\bnos\s+dias\s+restantes\b.{0,70}\b(nao|nunca)\b',
-    ).hasMatch(texto);
+    if (texto.isEmpty) return const <String>[];
+
+    const dias = <String>[
+      'segunda',
+      'terca',
+      'quarta',
+      'quinta',
+      'sexta',
+      'sabado',
+      'domingo',
+    ];
+    const preposicaoDia = r'(?:em|no|na|nos|nas|aos|as|durante|de|do|da|dos|das|o|a|os)?';
+    const verboAtividade =
+        r'(?:escalar|escalado|escalada|colocar|selecionar|escolher|usar|trabalhar|atuar|servir|funcionar|abrir|participar|realizar|fazer|comparecer|chamar|deixar|permitir|liberar|autorizar|marcar|agendar|ir)';
+    const objetoDireto =
+        r'(?:(?:(?:a|o|as|os|um|uma|uns|umas|nenhum|nenhuma|algum|alguma)\s+)?(?:ninguem|alguem|pessoa|pessoas|voluntario|voluntaria|voluntarios|voluntarias|equipe)\s+){0,2}';
+
+    // O prefixo deve terminar imediatamente antes do dia. Assim, palavras
+    // como "quem irá gravar a entrevista" interrompem a associação da
+    // negação ao dia em vez de serem atravessadas pela expressão regular.
+    final negacaoAntesDoDia = RegExp(
+      r'\b(?:nao|nunca)\s+(?:se\s+)?(?:(?:pode|podera|deve|devera|deixar|deixe)\s+)?' +
+          verboAtividade +
+          r'\s+' +
+          objetoDireto +
+          preposicaoDia +
+          r'\s*$',
+    );
+    final negacaoDiretaDoDia = RegExp(
+      r'\b(?:nao|nunca)\s+(?:(?:e|sera|fica|ficara)\s+)?' +
+          r'(?:(?:permitido|permitida|pode|podera)\s+)?' +
+          preposicaoDia +
+          r'\s*$',
+    );
+    final excecaoDoDia = RegExp(
+      r'\b(?:exceto|fora)\s+' + preposicaoDia + r'\s*$',
+    );
+    final diaMarcadoComoProibido = RegExp(
+      r'^\s*(?:(?:e|esta|sera|fica|ficara)\s+)?'
+      r'(?:proibido|proibida|vedado|vedada)\b',
+    );
+
+    final proibidos = <String>[];
+    for (final dia in dias) {
+      final ocorrencias = RegExp(
+        r'\b' + RegExp.escape(dia) + r's?\b',
+      ).allMatches(texto);
+      var diaProibido = false;
+
+      for (final ocorrencia in ocorrencias) {
+        final inicioContexto =
+        ocorrencia.start > 110 ? ocorrencia.start - 110 : 0;
+        final fimContexto =
+        ocorrencia.end + 35 < texto.length ? ocorrencia.end + 35 : texto.length;
+        final textoAnterior = texto.substring(inicioContexto, ocorrencia.start);
+        final textoPosterior = texto.substring(ocorrencia.end, fimContexto);
+
+        if (negacaoAntesDoDia.hasMatch(textoAnterior) ||
+            negacaoDiretaDoDia.hasMatch(textoAnterior) ||
+            excecaoDoDia.hasMatch(textoAnterior) ||
+            diaMarcadoComoProibido.hasMatch(textoPosterior)) {
+          diaProibido = true;
+          break;
+        }
+      }
+
+      if (diaProibido) proibidos.add(dia);
+    }
+    return proibidos;
   }
 
   /// Retorna o tipo de uma das duas funções simultâneas da entrevista.
@@ -515,6 +581,81 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
     );
   }
 
+  /// Divide uma observação em trechos independentes para que uma negação
+  /// não seja aplicada a todos os locais citados em frases diferentes.
+  /// Mantém listas como "entrada, púlpito e portaria" no mesmo trecho.
+  List<String> _dividirObservacaoPorEscopo(String textoNormalizado) {
+    final partes = textoNormalizado.split(
+      RegExp(
+        r'[.!?;]+|\b(?:mas|porem|contudo|entretanto|todavia|no entanto)\b|\be\s+(?=(?:pode|podera|esta liberado|esta liberada|esta permitido|esta permitida|somente|apenas|so pode|so podera|trabalhar|atuar|servir|participar|ficar|estar)\b)|,\s*(?=(?:e\s+)?(?:pode|podera|esta liberado|esta liberada|esta permitido|esta permitida|somente|apenas|so pode|so podera)\b)',
+      ),
+    );
+    return partes
+        .map((parte) => parte.trim())
+        .where((parte) => parte.isNotEmpty)
+        .toList();
+  }
+
+  /// Para observações pessoais, ignora complementos de nome que não
+  /// identificam a função (01/02, horário, turno etc.). Assim, "entrada"
+  /// alcança Entrada 01 e Entrada 02, sem fazer a palavra "horário" casar
+  /// acidentalmente com todos os locais que a contenham.
+  bool _observacaoMencionaLocal(String trecho, String nomeLocal) {
+    final texto = _normalizar(trecho);
+    final nome = _normalizar(nomeLocal);
+    if (texto.isEmpty || nome.isEmpty) return false;
+
+    if (RegExp('\\b${RegExp.escape(nome)}\\b').hasMatch(texto)) {
+      return true;
+    }
+
+    const ignorar = <String>{
+      '01', '02', '1', '2', '1o', '2o', 'primeiro', 'segundo',
+      'horario', 'turno', 'local', 'locais', 'equipe', 'grupo',
+      'para', 'com', 'dos', 'das', 'por', 'uma', 'uns', 'umas',
+      'servir', 'fazer', 'fazendo', 'realizar', 'realizando',
+      'recolher', 'trabalhar', 'trabalhando', 'atuar', 'atuando',
+      'culto', 'funcao', 'atividade',
+    };
+
+    final termos = nome
+        .split(RegExp(r'\s+'))
+        .where((termo) => termo.length >= 4 && !ignorar.contains(termo))
+        .toList();
+
+    return termos.any((termo) {
+      final base =
+      termo.endsWith('s') ? termo.substring(0, termo.length - 1) : termo;
+      return RegExp('\\b${RegExp.escape(base)}s?\\b').hasMatch(texto);
+    });
+  }
+
+  bool _clausulaIndicaNegacaoDeLocal(String clausula) {
+    // "Não somente/apenas/só na entrada" não significa proibição da entrada.
+    final texto = clausula.replaceAll(
+      RegExp(r'\bnao\s+(?:e\s+)?(?:somente|apenas|so)\b'),
+      ' ',
+    );
+    return RegExp(
+      r'\b(exceto|proibido|proibida|vedado|vedada|impedido|impedida|fora|nunca)\b',
+    ).hasMatch(texto) ||
+        RegExp(
+          r'\bnao\b.{0,60}\b(pode|podera|colocar|escalar|selecionar|escolher|usar|chamar|incluir|trabalhar|atuar|servir|participar|deve|permitido|permitida|autorizado|autorizada|ficar|estar)\b',
+        ).hasMatch(texto);
+  }
+
+  bool _clausulaIndicaExclusividadeDeLocal(String clausula) {
+    final texto = clausula.replaceAll(
+      RegExp(r'\bnao\s+(?:e\s+)?(?:somente|apenas|so)\b'),
+      ' ',
+    );
+    // "Somente no primeiro/segundo horário" restringe o turno, não o local.
+    if (_somentePrimeiroHorario(texto) || _somenteSegundoHorario(texto)) {
+      return false;
+    }
+    return RegExp(r'\b(somente|apenas|so|exclusivamente)\b').hasMatch(texto);
+  }
+
   _RegraObservacaoIA _interpretarVoluntarioLocalmente(
       CheckBoxModeloVoluntario voluntario,
       List<CheckBoxModeloLocalTrabalho> locais,
@@ -548,35 +689,32 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
 
     final maximoEscalasPorMes = _extrairLimiteEscalasPorMes(texto);
 
-    final temNegacao =
-        texto.contains('nao') ||
-            texto.contains('exceto') ||
-            texto.contains('proibido') ||
-            texto.contains('nunca');
-    final temExclusividade =
-        texto.contains('somente') ||
-            texto.contains('apenas') ||
-            RegExp(r'\bso\b').hasMatch(texto);
-    // Em frases como "pulpito e entrada somente no primeiro horário,
-    // pode escalar nos demais locais", o "somente" limita o HORÁRIO, não
-    // os locais. Não transformar entrada/púlpito em locais exclusivos.
-    final exclusividadeEhSomenteDeHorario =
-        (_somentePrimeiroHorario(texto) || _somenteSegundoHorario(texto)) &&
-            RegExp(
-              r'\b(pode|podera|tambem pode)\b.{0,45}\b(nos demais locais|em outros locais|nos outros locais|demais locais)\b',
-            ).hasMatch(texto);
-
+    final clausulasObservacao = _dividirObservacaoPorEscopo(texto);
     final locaisExclusivos = <String>[];
     final locaisProibidos = <String>[];
     for (final local in locais) {
-      final nomeNormalizado = _normalizar(local.nome);
-      if (nomeNormalizado.isEmpty || !_textoMencionaLocal(texto, local.nome)) {
-        continue;
-      }
-      if (temExclusividade && !exclusividadeEhSomenteDeHorario) {
-        locaisExclusivos.add(local.nome);
-      } else if (temNegacao && !exclusividadeEhSomenteDeHorario) {
-        locaisProibidos.add(local.nome);
+      if (_normalizar(local.nome).isEmpty) continue;
+
+      for (final clausula in clausulasObservacao) {
+        if (!_observacaoMencionaLocal(clausula, local.nome)) continue;
+
+        final exclusividade = _clausulaIndicaExclusividadeDeLocal(clausula);
+        final proibicao = _clausulaIndicaNegacaoDeLocal(clausula);
+
+        if (proibicao) {
+          if (!locaisProibidos.contains(local.nome)) {
+            locaisProibidos.add(local.nome);
+          }
+        } else if (exclusividade) {
+          if (!locaisExclusivos.contains(local.nome)) {
+            locaisExclusivos.add(local.nome);
+          }
+        }
+
+        debugPrint(
+          '[OBSERVAÇÃO][ESCOPO] ${voluntario.texto} | local="${local.nome}" | '
+              'trecho="$clausula" | proibido=$proibicao | exclusivo=$exclusividade',
+        );
       }
     }
 
@@ -610,26 +748,17 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
             texto.contains('exclusivamente') ||
             RegExp(r'\bso\b').hasMatch(texto);
 
-    final temNegacao =
-        texto.contains('nao') ||
-            texto.contains('exceto') ||
-            texto.contains('fora') ||
-            texto.contains('nunca') ||
-            texto.contains('proibido');
-
     // O campo diasLocalObservacao é uma seleção explícita da tela (ex.:
     // [Domingo]); ele também funciona como whitelist quando o Gemini falha.
     final diasPermitidos =
     diasConfigurados.isNotEmpty
         ? diasConfigurados
         : (temExclusividade ? diasMencionados : <String>[]);
-    final negacaoRefereOutrosDias = _negacaoRefereDiasRestantes(texto);
 
-    // Quando a negação se refere aos demais dias, o dia positivo não pode
-    // entrar em diasProibidos. Em negação direta ("não escalar domingo"),
-    // a proibição do dia prevalece, inclusive sobre metadados conflitantes.
-    final diasProibidos =
-    temNegacao && !negacaoRefereOutrosDias ? diasMencionados : <String>[];
+    // Só uma negação sintaticamente ligada ao dia gera diasProibidos.
+    // "não colocar quem irá gravar a entrevista [Domingo]" restringe a
+    // pessoa/função, não o domingo. "não escalar no domingo" proíbe o dia.
+    final diasProibidos = _extrairDiasProibidosExplicitamente(texto);
 
     final regraVagasCondicional = _detectarVagasCondicionaisLocalmente(
       texto: texto,
@@ -891,40 +1020,17 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
       return true;
     }
 
-    String textoPerfil = _normalizar(
-      "${vol.observacao} ${vol.categoriaVoluntario}",
-    );
+    // Categoria não é observação pessoal. A exclusividade de local deve ser
+    // identificada somente no texto escrito no campo de observação.
+    final textoObservacao = _normalizar(vol.observacao);
+    if (textoObservacao.isEmpty) return false;
 
-    bool temTermoExclusivo =
-        textoPerfil.contains('somente') ||
-            textoPerfil.contains('apenas') ||
-            textoPerfil.contains('colocar em') ||
-            textoPerfil.contains('colocar nas') ||
-            textoPerfil.contains('colocar no') ||
-            textoPerfil.contains('trabalhar em') ||
-            textoPerfil.contains('trabalhar nas') ||
-            textoPerfil.contains('trabalhar no') ||
-            textoPerfil.contains('escala em') ||
-            textoPerfil.contains('escalado em') ||
-            RegExp(r'\bso\b').hasMatch(textoPerfil);
-
-    if (!temTermoExclusivo) return false;
-
-    for (var loc in locaisSorteioVoluntarios) {
-      String nomeLocNorm = _normalizar(loc.nome);
-      if (textoPerfil.contains(nomeLocNorm) ||
-          (nomeLocNorm.contains('oferta') &&
-              (textoPerfil.contains('oferta') ||
-                  textoPerfil.contains('recolher'))) ||
-          (nomeLocNorm.contains('sentinela') &&
-              textoPerfil.contains('sentinela')) ||
-          (nomeLocNorm.contains('portaria') &&
-              textoPerfil.contains('portaria')) ||
-          (nomeLocNorm.contains('altar') && textoPerfil.contains('altar'))) {
-        return true;
+    for (final clausula in _dividirObservacaoPorEscopo(textoObservacao)) {
+      if (!_clausulaIndicaExclusividadeDeLocal(clausula)) continue;
+      for (final local in locaisSorteioVoluntarios) {
+        if (_observacaoMencionaLocal(clausula, local.nome)) return true;
       }
     }
-
     return false;
   }
 
@@ -941,11 +1047,15 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
 
     if (regraLocal != null) {
       if (regraLocal.diasPermitidos.isNotEmpty) {
-        if (diaIdentificado.isEmpty) return false;
+        if (diaIdentificado.isEmpty) {
+          return false;
+        }
         final bateuPermitido = regraLocal.diasPermitidos.any(
               (d) => _normalizar(d).contains(diaIdentificado),
         );
-        if (!bateuPermitido) return false;
+        if (!bateuPermitido) {
+          return false;
+        }
       }
 
       if (diaIdentificado.isNotEmpty &&
@@ -959,6 +1069,9 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
             (t) => _normalizar(t).contains('primeiro'),
       ) &&
           ehPrimeiroHorario) {
+        debugPrint(
+          '[ESCALA][LOCAL][TURNO] "${local.nome}" não abre no primeiro horário.',
+        );
         return false;
       }
 
@@ -966,6 +1079,9 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
             (t) => _normalizar(t).contains('segundo'),
       ) &&
           ehSegundoHorario) {
+        debugPrint(
+          '[ESCALA][LOCAL][TURNO] "${local.nome}" não abre no segundo horário.',
+        );
         return false;
       }
 
@@ -979,26 +1095,19 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
       _normalizar(local.diasLocalObservacao),
     );
 
-    final temNegacao =
-        obsLocalNorm.contains('nao') ||
-            obsLocalNorm.contains('exceto') ||
-            obsLocalNorm.contains('fora') ||
-            obsLocalNorm.contains('nunca');
-
     final temExclusividade =
         obsLocalNorm.contains('somente') ||
             obsLocalNorm.contains('apenas') ||
             RegExp(r'\bso\b').hasMatch(obsLocalNorm);
-    final negacaoRefereOutrosDias = _negacaoRefereDiasRestantes(obsLocalNorm);
     final diasPermitidos =
     diasConfigurados.isNotEmpty
         ? diasConfigurados
         : (temExclusividade ? diasMencionados : <String>[]);
+    final diasProibidosExplicitos =
+    _extrairDiasProibidosExplicitamente(obsLocalNorm);
 
     if (diaIdentificado.isNotEmpty && diasMencionados.isNotEmpty) {
-      if (temNegacao &&
-          !negacaoRefereOutrosDias &&
-          diasMencionados.contains(diaIdentificado)) {
+      if (diasProibidosExplicitos.contains(diaIdentificado)) {
         return false;
       }
       if (diasPermitidos.isNotEmpty &&
@@ -1023,6 +1132,9 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
     return true;
   }
 
+  /// Consome a regra de perfil já carregada para o local. Não é uma rotina
+  /// exclusiva do modo offline: a regra pode ter vindo do Gemini ou do parser
+  /// local, conforme o fluxo que preencheu _regrasLocaisIA.
   bool _localPermiteVoluntario(
       CheckBoxModeloVoluntario vol,
       CheckBoxModeloLocalTrabalho local,
@@ -1030,13 +1142,21 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
     final regraLocal = _regrasLocaisIA[local.nome];
     if (regraLocal == null) return true;
 
-    final perfilNorm = _normalizar(
-      "${vol.observacao} ${vol.categoriaVoluntario}",
-    );
+    // Estes termos representam exigências/restrições de PERFIL da regra do
+    // local (categoria do voluntário). A observação pessoal é única e deve
+    // ser avaliada separadamente, com escopo por local, em _regrasObservacoesIA.
+    // Misturar os dois textos fazia "não colocar na entrada" bloquear uma
+    // regra de perfil de outro local, mesmo quando a função era mídia.
+    final perfilNorm = _normalizar(vol.categoriaVoluntario);
 
     for (final termoProibido in regraLocal.termosProibidosPerfil) {
       final t = _normalizar(termoProibido);
       if (t.isNotEmpty && perfilNorm.contains(t)) {
+        debugPrint(
+          '[ESCALA][PERFIL_LOCAL][BLOQUEIO] voluntário="${vol.texto}" | '
+              'local="${local.nome}" | categoria="${vol.categoriaVoluntario}" | '
+              'termo proibido="$t"',
+        );
         return false;
       }
     }
@@ -1044,6 +1164,11 @@ mixin _RegrasLogicaMixin on _TelaComGemini {
     for (final termoExigido in regraLocal.termosExigidosPerfil) {
       final t = _normalizar(termoExigido);
       if (t.isNotEmpty && !perfilNorm.contains(t)) {
+        debugPrint(
+          '[ESCALA][PERFIL_LOCAL][BLOQUEIO] voluntário="${vol.texto}" | '
+              'local="${local.nome}" | categoria="${vol.categoriaVoluntario}" | '
+              'termo obrigatório ausente="$t"',
+        );
         return false;
       }
     }

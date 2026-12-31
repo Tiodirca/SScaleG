@@ -65,7 +65,9 @@ Categoria/perfil cadastrado: "${vol.categoriaVoluntario}"
 IMPORTANTE:
 - As regras de frequência mensal e turno devem ser extraídas da observação original. Use os dias e a categoria apenas como contexto; não invente restrições que não estejam escritas.
 - A observação pode estar no formato snake_case. Interprete cada "_" como espaço.
+- A categoria/perfil é apenas contexto. Nunca transforme o nome da categoria em restrição pessoal.
 - Não invente nomes de locais. Quando citar um local, use exatamente um dos nomes cadastrados.
+- Relacione cada proibição ao local mencionado na mesma frase/cláusula; não espalhe uma negação para outros locais citados em outra cláusula.
 - Diferencie uma preferência de uma proibição. Só marque restrições quando o texto indicar que a pessoa não pode ou não deve ser escalada naquela condição.
 
 Regras para preencher o JSON:
@@ -121,19 +123,16 @@ Retorne exatamente estas chaves: locaisExclusivos, locaisProibidos, diasProibido
                 ).hasMatch(_normalizar(vol.observacao));
 
         final regraConvertida = _RegraObservacaoIA(
-          // Se "somente" se refere ao horário e a observação libera os demais
-          // locais, não aceitar locaisExclusivos inventados pela IA.
+          // Restrições de local são decididas pelo parser local determinístico,
+          // que relaciona a proibição/exclusividade à mesma cláusula que cita
+          // a atividade. A IA pode confundir a categoria (ex.: "Mídia") com o
+          // alvo da observação (ex.: "não colocar na entrada"). Por segurança,
+          // não usamos listas de locais inferidas pelo Gemini.
           locaisExclusivos:
           exclusividadeEhSomenteDeHorario
               ? const <String>[]
-              : (regraGemini != null &&
-              regraGemini.locaisExclusivos.isNotEmpty
-              ? regraGemini.locaisExclusivos
-              : regraFallback.locaisExclusivos),
-          locaisProibidos:
-          regraGemini != null && regraGemini.locaisProibidos.isNotEmpty
-              ? regraGemini.locaisProibidos
-              : regraFallback.locaisProibidos,
+              : regraFallback.locaisExclusivos,
+          locaisProibidos: regraFallback.locaisProibidos,
           diasProibidos:
           <String>{
             if (regraGemini != null) ...regraGemini.diasProibidos,
@@ -468,15 +467,25 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
                 vagasCondicionaisAtendida != null &&
                 vagasCondicionaisNaoAtendida != null;
 
+        final diasProibidosLocaisExplicitos =
+        regraFallback.diasProibidos.map(_normalizar).toSet();
         final diasPermitidosInterpretados =
         <String>{
           if (regraGemini != null) ...regraGemini.diasPermitidos,
           ...regraFallback.diasPermitidos,
-        }.toList();
+        }
+        // Uma proibição explícita do próprio texto do local prevalece
+        // sobre a seleção complementar de dias.
+            .where(
+              (dia) =>
+          !diasProibidosLocaisExplicitos.contains(_normalizar(dia)),
+        )
+            .toList();
         final diasPermitidosNormalizados =
         diasPermitidosInterpretados.map(_normalizar).toSet();
-        // Se o Gemini devolver o mesmo dia em permitido e proibido, a
-        // indicação explícita de funcionamento exclusivo prevalece.
+        // Uma whitelist do cadastro vence uma negação inferida pelo Gemini,
+        // exceto quando o parser local confirmou que o dia foi proibido
+        // diretamente no texto da observação.
         final diasProibidosInterpretados =
         <String>{
           if (regraGemini != null) ...regraGemini.diasProibidos,
@@ -484,7 +493,8 @@ Retorne exatamente estas chaves: vagas, locaisCondicaoVagas, vagasQuandoCondicao
         }
             .where(
               (dia) =>
-          !diasPermitidosNormalizados.contains(_normalizar(dia)),
+          diasProibidosLocaisExplicitos.contains(_normalizar(dia)) ||
+              !diasPermitidosNormalizados.contains(_normalizar(dia)),
         )
             .toList();
 
