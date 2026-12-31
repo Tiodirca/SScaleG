@@ -68,11 +68,11 @@ class _TelaSelecaoLocalTrabalhoState extends State<TelaSelecaoLocalTrabalho> {
           alertaExclusao(context, checkbox);
         } else {
           var dadosUsuario = {};
-          dadosUsuario[Constantes.rotaArgumentoAtualizarDadosVoluntario] =
+          dadosUsuario[Constantes.rotaArgumentoAtualizarDadosLocalTrabalho] =
               checkbox;
           Navigator.pushReplacementNamed(
             context,
-            Constantes.rotaTelaAtualizarDadosVoluntario,
+            Constantes.rotaTelaAtualizarDadosLocalTrabalho,
             arguments: dadosUsuario,
           );
         }

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -25,14 +25,49 @@ class _TelaSelecaoIntervaloTrabalhoState
   List<String> listaDiasSemanaAnteriormente = [];
   DateTime dataInicial = DateTime.now();
   DateTime dataFinal = DateTime.now();
+
+  // Lista no formato esperado pela próxima tela.
   List<String> listaDatasFinal = [];
+
+  // Todas as datas existentes entre o início e o fim do período.
   List<DateTime> listaDatasAuxiliar = [];
+
+  // Datas que foram adicionadas manualmente pelo usuário.
+  final List<DateTime> _datasManuais = [];
+
+  // Datas finais em formato DateTime, usadas para ordenar e evitar duplicidade.
+  List<DateTime> _datasFinais = [];
+
   bool exibirListagemIntervalo = false;
 
   @override
   void initState() {
     super.initState();
     listaDiasSemanaAnteriormente = PassarPegarDados.recuperarDiasSemana();
+  }
+
+  DateTime _somenteData(DateTime data) {
+    return DateTime(data.year, data.month, data.day);
+  }
+
+  DateTime get _inicioPeriodo => _somenteData(dataInicial);
+
+  DateTime get _fimPeriodo => _somenteData(dataFinal);
+
+  bool get _periodoValido => !_inicioPeriodo.isAfter(_fimPeriodo);
+
+  bool _dataJaEstaNaLista(DateTime data) {
+    final dataNormalizada = _somenteData(data);
+    return _datasFinais.any(
+          (dataExistente) => dataExistente == dataNormalizada,
+    );
+  }
+
+  bool _dataFoiAdicionadaManualmente(DateTime data) {
+    final dataNormalizada = _somenteData(data);
+    return _datasManuais.any(
+          (dataManual) => dataManual == dataNormalizada,
+    );
   }
 
   Widget selecaoPeriodoTrabalho(String label, DateTime data) => Container(
@@ -52,7 +87,7 @@ class _TelaSelecaoIntervaloTrabalhoState
         TextFormField(
           readOnly: true,
           onTap: () async {
-            DateTime? novaData = await showDatePicker(
+            final DateTime? novaData = await showDatePicker(
               builder: (context, child) {
                 return Theme(
                   data: ThemeData.dark().copyWith(
@@ -72,10 +107,8 @@ class _TelaSelecaoIntervaloTrabalhoState
               lastDate: DateTime(2100),
             );
 
-            if (novaData == null) return;
+            if (novaData == null || !mounted) return;
 
-            // Atualiza o período selecionado e, em seguida, recalcula a lista.
-            // O cálculo fica fora do setState para evitar setState aninhado.
             setState(() {
               if (label.contains(
                 Textos.telaSelecaoInvervaloTrabalhoLabelPeriodoInicio,
@@ -85,6 +118,7 @@ class _TelaSelecaoIntervaloTrabalhoState
                 dataFinal = novaData;
               }
             });
+
             pegarDatasIntervalo();
           },
           decoration: InputDecoration(
@@ -96,24 +130,14 @@ class _TelaSelecaoIntervaloTrabalhoState
     ),
   );
 
-  // Gera somente datas dentro do intervalo selecionado, incluindo
-  // exatamente o primeiro e o último dia. Não soma um dia ao limite final.
+  // Gera as datas do período, incluindo o primeiro e o último dia.
   void pegarDatasIntervalo() {
-    final inicio = DateTime(
-      dataInicial.year,
-      dataInicial.month,
-      dataInicial.day,
-    );
-    final fim = DateTime(dataFinal.year, dataFinal.month, dataFinal.day);
-
     final novasDatas = <DateTime>[];
 
-    // Um período invertido é inválido: não inverte nem amplia o intervalo.
-    if (!inicio.isAfter(fim)) {
-      var dataAtual = inicio;
+    if (_periodoValido) {
+      var dataAtual = _inicioPeriodo;
 
-      // A condição inclui o último dia, mas impede qualquer data posterior.
-      while (!dataAtual.isAfter(fim)) {
+      while (!dataAtual.isAfter(_fimPeriodo)) {
         novasDatas.add(dataAtual);
         dataAtual = DateTime(
           dataAtual.year,
@@ -127,9 +151,10 @@ class _TelaSelecaoIntervaloTrabalhoState
     listarDatas();
   }
 
-  // Formata e filtra as datas pelos dias da semana previamente selecionados.
+  // Aplica o filtro dos dias da semana e acrescenta as datas manuais.
+  // A lista final fica sempre em ordem cronológica e sem datas repetidas.
   void listarDatas() {
-    final novasDatasFormatadas = <String>[];
+    final datasUnicas = <DateTime>{};
 
     for (final data in listaDatasAuxiliar) {
       final dataFormatada = DateFormat(
@@ -144,32 +169,152 @@ class _TelaSelecaoIntervaloTrabalhoState
             dataNormalizada.contains(diaSelecionado);
       });
 
-      if (diaFoiSelecionado && !novasDatasFormatadas.contains(dataFormatada)) {
-        novasDatasFormatadas.add(dataFormatada);
+      if (diaFoiSelecionado) {
+        datasUnicas.add(_somenteData(data));
       }
     }
 
+    // Mantém as datas manuais que ainda pertencem ao período atual.
+    // Se o intervalo estiver temporariamente invertido, não apaga as escolhas
+    // manuais; elas poderão voltar à lista quando o período for corrigido.
+    if (_periodoValido) {
+      _datasManuais.removeWhere(
+            (data) => data.isBefore(_inicioPeriodo) || data.isAfter(_fimPeriodo),
+      );
+    }
+
+    for (final dataManual in _datasManuais) {
+      if (_periodoValido &&
+          !dataManual.isBefore(_inicioPeriodo) &&
+          !dataManual.isAfter(_fimPeriodo)) {
+        datasUnicas.add(_somenteData(dataManual));
+      }
+    }
+
+    final novasDatasFinais = datasUnicas.toList()..sort();
+    final formatador = DateFormat('dd/MM/yyyy EEEE', 'pt_BR');
+
     setState(() {
-      listaDatasFinal = novasDatasFormatadas;
+      _datasFinais = novasDatasFinais;
+      listaDatasFinal = novasDatasFinais
+          .map((data) => formatador.format(data))
+          .toList();
       exibirListagemIntervalo = true;
     });
   }
 
-  redirecionarProximaTela() {
+  // Retorna a primeira data do período que ainda não está na lista.
+  // O seletor precisa iniciar em uma data permitida para respeitar o
+  // selectableDayPredicate do showDatePicker.
+  DateTime? _primeiraDataDisponivel() {
+    if (!_periodoValido) return null;
+
+    var dataAtual = _inicioPeriodo;
+    while (!dataAtual.isAfter(_fimPeriodo)) {
+      if (!_dataJaEstaNaLista(dataAtual)) {
+        return dataAtual;
+      }
+      dataAtual = DateTime(
+        dataAtual.year,
+        dataAtual.month,
+        dataAtual.day + 1,
+      );
+    }
+
+    return null;
+  }
+
+  Future<void> adicionarDataManual() async {
+    if (!_periodoValido) {
+      MetodosAuxiliares.exibirMensagens(
+        Constantes.tipoNotificacaoErro,
+        'Selecione um período válido antes de adicionar uma data.',
+        context,
+      );
+      return;
+    }
+
+    final primeiraDataDisponivel = _primeiraDataDisponivel();
+
+    if (primeiraDataDisponivel == null) {
+      MetodosAuxiliares.exibirMensagens(
+        Constantes.tipoNotificacaoErro,
+        'Todas as datas deste período já estão na lista.',
+        context,
+      );
+      return;
+    }
+
+    final DateTime? novaData = await showDatePicker(
+      context: context,
+      initialDate: primeiraDataDisponivel,
+      firstDate: _inicioPeriodo,
+      lastDate: _fimPeriodo,
+      selectableDayPredicate: (date) => !_dataJaEstaNaLista(date),
+      builder: (context, child) {
+        return Theme(
+          data: ThemeData.dark().copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Colors.white,
+              onPrimary: PaletaCores.corCastanho,
+              surface: PaletaCores.corAzulEscuro,
+              onSurface: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
+      helpText: 'Selecione uma data que ainda não está na lista',
+    );
+
+    if (novaData == null || !mounted) return;
+
+    final dataNormalizada = _somenteData(novaData);
+
+    // Segunda verificação de segurança para impedir duplicidade.
+    if (_dataJaEstaNaLista(dataNormalizada)) {
+      MetodosAuxiliares.exibirMensagens(
+        Constantes.tipoNotificacaoErro,
+        'Essa data já está na lista.',
+        context,
+      );
+      return;
+    }
+
+    setState(() {
+      _datasManuais.add(dataNormalizada);
+    });
+
+    listarDatas();
+  }
+
+  void removerDataManual(DateTime data) {
+    final dataNormalizada = _somenteData(data);
+
+    setState(() {
+      _datasManuais.removeWhere((dataManual) => dataManual == dataNormalizada);
+    });
+
+    listarDatas();
+  }
+
+  void redirecionarProximaTela() {
     PassarPegarDados.passarIntervaloTrabalho(listaDatasFinal);
     Navigator.pushReplacementNamed(context, Constantes.rotaTelaGerarEscala);
   }
 
   @override
   Widget build(BuildContext context) {
-    double larguraTela = MediaQuery.of(context).size.width;
-    double alturaTela = MediaQuery.of(context).size.height;
-    Timer(Duration(seconds: 2), () {
+    final double larguraTela = MediaQuery.of(context).size.width;
+    final double alturaTela = MediaQuery.of(context).size.height;
+
+    Timer(const Duration(seconds: 2), () {
       SystemChrome.setEnabledSystemUIMode(
         SystemUiMode.immersiveSticky,
         overlays: [SystemUiOverlay.bottom],
       );
     });
+
     return Theme(
       data: estilo.estiloGeral,
       child: GestureDetector(
@@ -220,6 +365,21 @@ class _TelaSelecaoIntervaloTrabalhoState
                       ),
                     ],
                   ),
+                  if (exibirListagemIntervalo)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: OutlinedButton.icon(
+                        onPressed: _periodoValido ? adicionarDataManual : null,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Adicionar data manual'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: PaletaCores.corAzulEscuro,
+                          side: const BorderSide(
+                            color: PaletaCores.corAzulEscuro,
+                          ),
+                        ),
+                      ),
+                    ),
                   Container(
                     margin: const EdgeInsets.all(20),
                     height: alturaTela * 0.5,
@@ -227,40 +387,48 @@ class _TelaSelecaoIntervaloTrabalhoState
                     child: Visibility(
                       visible: exibirListagemIntervalo,
                       child: Card(
-                        child: ListView.builder(
+                        child: listaDatasFinal.isEmpty
+                            ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Text(
+                              'Nenhuma data encontrada pelo filtro. '
+                                  'Use “Adicionar data manual” para incluir '
+                                  'uma data deste período.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                            : ListView.builder(
                           itemCount: listaDatasFinal.length,
                           itemBuilder: (context, index) {
-                            return Center(
-                              child: Container(
-                                alignment: Alignment.center,
-                                transformAlignment: Alignment.center,
-                                width: larguraTela * 0.6,
-                                height: 30,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(
-                                      Icons.date_range_rounded,
-                                      color: PaletaCores.corAzulEscuro,
-                                    ),
-                                    Container(
-                                      margin: const EdgeInsets.symmetric(
-                                        horizontal: 10.0,
-                                      ),
-                                      width:
-                                      Platform.isAndroid || Platform.isIOS
-                                          ? larguraTela * 0.3
-                                          : larguraTela * 0.2,
-                                      child: Text(
-                                        listaDatasFinal
-                                            .elementAt(index)
-                                            .toString(),
-                                        style: const TextStyle(fontSize: 18),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                            final data = _datasFinais[index];
+                            final foiAdicionadaManualmente =
+                            _dataFoiAdicionadaManualmente(data);
+                            return ListTile(
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
                               ),
+                              leading: const Icon(
+                                Icons.date_range_rounded,
+                                color: PaletaCores.corAzulEscuro,
+                              ),
+                              title: Text(
+                                listaDatasFinal[index],
+                                style: const TextStyle(fontSize: 16),
+                              ),
+                              trailing: foiAdicionadaManualmente
+                                  ? IconButton(
+                                tooltip: 'Remover data manual',
+                                onPressed: () =>
+                                    removerDataManual(data),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: Colors.red,
+                                ),
+                              )
+                                  : null,
                             );
                           },
                         ),
@@ -297,7 +465,7 @@ class _TelaSelecaoIntervaloTrabalhoState
                     },
                     child: Text(
                       Textos.btnAvancar,
-                      style: TextStyle(color: Colors.black),
+                      style: const TextStyle(color: Colors.black),
                     ),
                   ),
                 ),

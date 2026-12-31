@@ -105,7 +105,8 @@ class Textos {
   // TELA CADASTRO VOLUNTARIOS
   static String telaCadastroVoluntarios = "Cadastro de Voluntários";
   static String telaCadatroVoluntariosDescricaoDiasSemana =
-      "Selecione os dias da semana em que o voluntário não estará disponível para evitar que seja escalado nessas datas.";
+      "Selecione os dias da semana em que o voluntário estará disponível para evitar que ele seja escalado em outros dias. "
+      "caso não seja marcado nenhuma opção, ele estará disponível todos os dias.";
   static String labelTextFieldNomeVoluntario = "Nome do voluntário";
   static String labelTextFieldCategoriaVoluntario = "Categoria do voluntário";
   static String labelHintCategoriaVoluntario = "Cooperador, cooperadora, mídia";

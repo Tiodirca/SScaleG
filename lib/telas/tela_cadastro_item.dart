@@ -36,6 +36,11 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
   String horarioTroca = "";
   bool exibirTrocaTurno = false;
   bool exibirWidgetCarregamento = false;
+  // Impede que dois toques rápidos iniciem gravações simultâneas.
+  bool _salvando = false;
+  // Protege também quando a primeira gravação termina antes do segundo toque.
+  Map<String, dynamic>? _ultimoCadastroConcluido;
+  DateTime? _ultimoCadastroConcluidoEm;
   String nomeDigitado = "";
   String dataFormatada = "";
   int contadorTimerPicker = 0;
@@ -238,17 +243,44 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
   }
 
   void chamarAdicionarItens() {
+    // A trava é verificada antes de alterar os dados do formulário.
+    if (_salvando) return;
+
     itemDigitado[Constantes.dataCulto] = dataFormatada;
     itemDigitado[Constantes.horarioTrabalho] = horarioTroca;
     cadastrarItens(widget.idTabelaSelecionada);
   }
 
   Future<void> cadastrarItens(String idDocumentoFirebase) async {
-    setState(() {
-      exibirWidgetCarregamento = true;
-    });
+    // Atribuição síncrona: um segundo toque é barrado mesmo antes
+    // de o Flutter redesenhar a tela de carregamento.
+    if (_salvando) return;
+    _salvando = true;
+
     try {
-      var db = FirebaseFirestore.instance;
+      if (!mounted) return;
+
+      // Salva uma cópia dos dados deste envio, sem depender de alterações
+      // posteriores no mapa utilizado pelo formulário.
+      final dadosParaSalvar = criarMapCompativel(Map.from(itemDigitado));
+
+      // Em conexões rápidas, a primeira gravação pode terminar antes que
+      // o segundo toque seja processado. Bloqueia o mesmo conteúdo por 3 s,
+      // sem impedir o cadastro de uma escala diferente.
+      final mesmoCadastroRecente =
+          _ultimoCadastroConcluido != null &&
+              _ultimoCadastroConcluidoEm != null &&
+              DateTime.now().difference(_ultimoCadastroConcluidoEm!) <
+                  const Duration(seconds: 3) &&
+              _mapasIguais(_ultimoCadastroConcluido!, dadosParaSalvar);
+
+      if (mesmoCadastroRecente) return;
+
+      setState(() {
+        exibirWidgetCarregamento = true;
+      });
+
+      final db = FirebaseFirestore.instance;
       await db
           .collection(nomeColecaoUsuariosFireBase)
           .doc(uidUsuario)
@@ -256,9 +288,14 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
           .doc(idDocumentoFirebase)
           .collection(nomeDocumentoFireBase)
           .doc()
-          .set(criarMapCompativel(itemDigitado));
+          .set(dadosParaSalvar);
 
       if (!mounted) return;
+
+      // Memoriza apenas depois de uma gravação confirmada pelo Firestore.
+      _ultimoCadastroConcluido = Map<String, dynamic>.from(dadosParaSalvar);
+      _ultimoCadastroConcluidoEm = DateTime.now();
+
       setState(() {
         itemDigitado.removeWhere((key, value) {
           return key.toString().contains(Constantes.dataCulto);
@@ -268,13 +305,19 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
         });
         exibirWidgetCarregamento = false;
       });
+
       chamarExibirMensagemSucesso();
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         exibirWidgetCarregamento = false;
       });
+
       chamarExibirMensagemErro(e.toString());
+    } finally {
+      // Libera um novo cadastro somente depois que a tentativa atual terminar.
+      _salvando = false;
     }
   }
 
@@ -300,6 +343,19 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
       itemFinal[key.toString()] = value.toString();
     });
     return itemFinal;
+  }
+
+  bool _mapasIguais(Map<String, dynamic> primeiro, Map<String, dynamic> segundo) {
+    if (primeiro.length != segundo.length) return false;
+
+    for (final entrada in primeiro.entries) {
+      if (!segundo.containsKey(entrada.key) ||
+          segundo[entrada.key] != entrada.value) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   Widget botoesIcones(
@@ -354,6 +410,7 @@ class _TelaCadastroItemState extends State<TelaCadastroItem> {
       heroTag: nomeBotao,
       onPressed: () async {
         if (nomeBotao == Textos.btnSalvar) {
+          if (_salvando) return;
           if (_formKeyFormulario.currentState!.validate()) {
             chamarAdicionarItens();
           }

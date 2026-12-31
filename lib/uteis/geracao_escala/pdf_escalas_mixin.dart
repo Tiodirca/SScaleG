@@ -45,14 +45,49 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
     return ' $textoNormalizado '.contains(' $nomeNormalizado ');
   }
 
+  int _distanciaEdicaoNomePdf(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+
+    final matriz = List<List<int>>.generate(
+      a.length + 1,
+          (_) => List<int>.filled(b.length + 1, 0),
+    );
+    for (int i = 0; i <= a.length; i++) {
+      matriz[i][0] = i;
+    }
+    for (int j = 0; j <= b.length; j++) {
+      matriz[0][j] = j;
+    }
+    for (int i = 1; i <= a.length; i++) {
+      for (int j = 1; j <= b.length; j++) {
+        final custo = a[i - 1] == b[j - 1] ? 0 : 1;
+        matriz[i][j] = [
+          matriz[i - 1][j] + 1,
+          matriz[i][j - 1] + 1,
+          matriz[i - 1][j - 1] + custo,
+        ].reduce((x, y) => x < y ? x : y);
+      }
+    }
+    return matriz[a.length][b.length];
+  }
+
+  int _limiteEdicaoNomePdf(String nome) {
+    // Em nomes curtos, uma aproximação pode confundir pessoas diferentes.
+    // Permitimos até 1 erro a partir de 6 letras e até 2 a partir de 8.
+    if (nome.length >= 8) return 2;
+    if (nome.length >= 6) return 1;
+    return 0;
+  }
+
   CheckBoxModeloVoluntario? _localizarVoluntarioPorNomePdf(
       String nomeEncontrado,
       ) {
     final nomeNormalizado = _normalizarTextoComparacaoPdf(nomeEncontrado);
     if (nomeNormalizado.isEmpty) return null;
 
-    final correspondenciaCompleta =
-    nomeVoluntarios.where((voluntario) {
+    final correspondenciaCompleta = nomeVoluntarios.where((voluntario) {
       return _normalizarTextoComparacaoPdf(voluntario.texto) ==
           nomeNormalizado;
     }).toList();
@@ -63,18 +98,82 @@ mixin _PdfEscalasMixin on _TelaComRegrasIA {
 
     // Muitos PDFs exibem apenas o primeiro nome. Só aceitamos essa forma
     // quando ele identifica um único voluntário cadastrado no aplicativo.
-    final primeiroNome = nomeNormalizado.split(' ').first;
-    final candidatosMesmoPrimeiroNome =
-    nomeVoluntarios.where((voluntario) {
-      final nomeCadastrado = _normalizarTextoComparacaoPdf(
-        voluntario.texto,
-      );
+    final tokensEncontrados = nomeNormalizado.split(' ');
+    final primeiroNome = tokensEncontrados.first;
+    final candidatosMesmoPrimeiroNome = nomeVoluntarios.where((voluntario) {
+      final nomeCadastrado =
+      _normalizarTextoComparacaoPdf(voluntario.texto);
       return nomeCadastrado.split(' ').first == primeiroNome;
     }).toList();
     if (candidatosMesmoPrimeiroNome.length == 1) {
       return candidatosMesmoPrimeiroNome.first;
     }
-    return null;
+
+    // Corrige pequenos erros de leitura/OCR (por exemplo, "Benetido" no PDF
+    // quando o cadastro contém "Benedito"). A aproximação é feita pelo
+    // primeiro nome e só é aceita se houver um único melhor resultado.
+    final sobrenomesEncontrados = tokensEncontrados.skip(1).toSet();
+    final candidatosAproximados = <({
+    CheckBoxModeloVoluntario voluntario,
+    int distancia,
+    int sobrenomesCoincidentes,
+    })>[];
+
+    for (final voluntario in nomeVoluntarios) {
+      final nomeCadastrado =
+      _normalizarTextoComparacaoPdf(voluntario.texto);
+      if (nomeCadastrado.isEmpty) continue;
+      final tokensCadastrados = nomeCadastrado.split(' ');
+      final primeiroNomeCadastrado = tokensCadastrados.first;
+      final limite = [
+        _limiteEdicaoNomePdf(primeiroNome),
+        _limiteEdicaoNomePdf(primeiroNomeCadastrado),
+      ].reduce((a, b) => a < b ? a : b);
+      if (limite == 0) continue;
+
+      final distancia = _distanciaEdicaoNomePdf(
+        primeiroNome,
+        primeiroNomeCadastrado,
+      );
+      if (distancia > limite) continue;
+
+      final sobrenomesCadastrados = tokensCadastrados.skip(1).toSet();
+      final sobrenomesCoincidentes = sobrenomesEncontrados
+          .intersection(sobrenomesCadastrados)
+          .length;
+      candidatosAproximados.add((
+      voluntario: voluntario,
+      distancia: distancia,
+      sobrenomesCoincidentes: sobrenomesCoincidentes,
+      ));
+    }
+
+    if (candidatosAproximados.isEmpty) return null;
+    candidatosAproximados.sort((a, b) {
+      final porDistancia = a.distancia.compareTo(b.distancia);
+      if (porDistancia != 0) return porDistancia;
+      return b.sobrenomesCoincidentes.compareTo(a.sobrenomesCoincidentes);
+    });
+
+    final melhor = candidatosAproximados.first;
+    final melhoresCorrespondencias = candidatosAproximados.where((item) {
+      return item.distancia == melhor.distancia &&
+          item.sobrenomesCoincidentes == melhor.sobrenomesCoincidentes;
+    }).toList();
+    if (melhoresCorrespondencias.length != 1) {
+      debugPrint(
+        '[PDF][NOME][AMBÍGUO] "$nomeEncontrado" se parece com mais de um '
+            'voluntário cadastrado. Nenhuma pessoa será associada por suposição.',
+      );
+      return null;
+    }
+
+    debugPrint(
+      '[PDF][NOME][CORREÇÃO APROXIMADA] "$nomeEncontrado" foi associado '
+          'ao nome cadastrado "${melhor.voluntario.texto}" '
+          '(distância de edição=${melhor.distancia}).',
+    );
+    return melhor.voluntario;
   }
 
   Set<String> _nomesCadastradosMencionadosNoTrechoPdf(String trecho) {

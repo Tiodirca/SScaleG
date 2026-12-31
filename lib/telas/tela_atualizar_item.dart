@@ -231,7 +231,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
     } else {
       setState(() {
         if (exibirTrocaTurno) {
-          horarioTroca = "$horarioSemana$horarioTrocaTurnoSemana";
+          horarioTroca = "$horarioSemana $horarioTrocaTurnoSemana";
         } else {
           horarioTroca = horarioSemana;
         }
