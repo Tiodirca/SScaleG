@@ -504,7 +504,7 @@ class _TelaAtualizarItemState extends State<TelaAtualizarItem> {
         horarioTimePicker!,
         true,
       );
-      horarioTroca = "$horarioTroca$horarioTrocaFormatado";
+      horarioTroca = "$horarioTroca $horarioTrocaFormatado";
       contadorTimerPicker = 0;
     }
   }
